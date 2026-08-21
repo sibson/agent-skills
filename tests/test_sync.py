@@ -105,10 +105,24 @@ class StaleTests(unittest.TestCase):
         current = {"writing-code-comments": "def456"}
         self.assertEqual(sync.stale_skills(self.project, current), ["writing-code-comments"])
 
-    def test_skill_deleted_upstream_is_not_stale(self):
-        sync.vendor(self.project, "writing-code-comments", "abc123")
+    def test_skill_deleted_upstream_is_orphaned_not_stale(self):
+        dest = sync.skill_dir(self.project) / "ghost-skill"
+        dest.mkdir(parents=True)
+        sync.write_stamp(dest, "ghost-skill", "abc123")
 
-        self.assertEqual(sync.stale_skills(self.project, {}), [])
+        self.assertEqual(sync.orphaned_skills(self.project), ["ghost-skill"])
+
+        vendored = sync.vendored_skills(self.project)
+        current = sync.current_shas(skill for skill in vendored if skill in sync.canonical_skills())
+        self.assertEqual(sync.stale_skills(self.project, current), [])
+
+
+class SkillShaTests(unittest.TestCase):
+    def test_never_committed_skill_fails_loudly(self):
+        with self.assertRaises(SystemExit) as cm:
+            sync.skill_sha("this-skill-has-no-git-history")
+
+        self.assertIn("this-skill-has-no-git-history", str(cm.exception))
 
 
 class TargetsTests(unittest.TestCase):
