@@ -125,9 +125,12 @@ manual step, once per clone of `agent-skills`, and an unset `hooksPath` is a
 silent no-op — so `bin/sync` checks it and says so when it is missing.
 
 Each stale target gets a branch, a commit, and
-`gh pr merge --auto --squash --delete-branch`. It merges itself when CI passes.
-The review that matters already happened in `agent-skills`; the downstream PR
-exists for CI and the audit trail.
+`gh pr merge --auto --squash --delete-branch`. What `--auto` waits on is
+whatever that repo's branch protection requires, which on a repo requiring
+nothing is nothing — the PR merges on creation, unreviewed. That is accepted
+rather than worked around: the review that matters already happened in
+`agent-skills`, and the downstream PR is there for the audit trail and for
+whatever gate the target repo does impose.
 
 The sweep runs unattended, from a hook, against checkouts holding work that has
 nothing to do with skills, so it refuses any target whose state it does not
