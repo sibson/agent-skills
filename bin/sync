@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Vendor skills from this repo into the projects that consume them."""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+SKILLS = REPO / "skills"
+STAMP = ".agent-skills.json"
+
+
+def skill_dir(project):
+    return Path(project) / ".claude" / "skills"
+
+
+def read_stamp(dest):
+    path = Path(dest) / STAMP
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return None
+
+
+def write_stamp(dest, skill, sha):
+    body = {"source": "agent-skills", "skill": skill, "version": sha}
+    (Path(dest) / STAMP).write_text(json.dumps(body, indent=2) + "\n")
+
+
+def vendor(project, skill, sha):
+    src = SKILLS / skill
+    if not (src / "SKILL.md").is_file():
+        raise SystemExit(f"no such skill: {skill}")
+
+    dest = skill_dir(project) / skill
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src, dest)
+    write_stamp(dest, skill, sha)
+    return dest
+
+
+def vendored_skills(project):
+    root = skill_dir(project)
+    if not root.is_dir():
+        return {}
+
+    found = {}
+    for entry in sorted(root.iterdir()):
+        stamp = read_stamp(entry) if entry.is_dir() else None
+        if stamp and stamp.get("source") == "agent-skills":
+            found[entry.name] = stamp.get("version")
+    return found
