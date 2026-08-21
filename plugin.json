@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agent-skills",
+  "version": "0.1.0",
+  "description": "Marc Sibson's authoring and review skills, shared across projects",
+  "author": {
+    "name": "Marc Sibson",
+    "url": "https://github.com/sibson"
+  },
+  "homepage": "https://github.com/sibson/agent-skills",
+  "repository": "https://github.com/sibson/agent-skills.git",
+  "license": "MIT",
+  "keywords": ["code-comments", "code-review", "authoring"]
+}

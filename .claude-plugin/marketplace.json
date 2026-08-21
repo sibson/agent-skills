@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "agent-skills",
+  "description": "Marc Sibson's authoring and review skills, shared across projects",
+  "owner": {
+    "name": "Marc Sibson",
+    "url": "https://github.com/sibson"
+  },
+  "plugins": [
+    {
+      "name": "agent-skills",
+      "description": "Skills for writing comments, docstrings and changelog entries that carry their weight",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}
