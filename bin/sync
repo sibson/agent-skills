@@ -130,49 +130,94 @@ def branch_name(skills):
     return "agent-skills/" + "-".join(sorted(skills))
 
 
+class TargetError(Exception):
+    """One target cannot be propagated to. The sweep reports it and moves on."""
+
+
 def git(project, *args, check=True):
-    return subprocess.run(["git", "-C", str(project), *args], check=check,
-                          capture_output=True, text=True)
+    out = subprocess.run(["git", "-C", str(project), *args], capture_output=True, text=True)
+    if check and out.returncode:
+        raise TargetError(f"{project}: git {' '.join(args)} failed: {out.stderr.strip()}")
+    return out
+
+
+def gh(project, *args):
+    out = subprocess.run(["gh", *args], capture_output=True, text=True, cwd=str(project))
+    if out.returncode:
+        raise TargetError(f"{project}: gh {' '.join(args)} failed: {out.stderr.strip()}")
+    return out
 
 
 def default_branch(project):
     out = git(project, "symbolic-ref", "refs/remotes/origin/HEAD", check=False)
     if out.returncode:
-        # A clone made with --single-branch has no origin/HEAD to read.
-        return "main"
+        raise TargetError(f"{project}: cannot read origin/HEAD — run: git remote set-head origin -a")
     return out.stdout.strip().rsplit("/", 1)[-1]
+
+
+def is_dirty(project):
+    return bool(git(project, "status", "--porcelain").stdout.strip())
+
+
+def current_ref(project):
+    out = git(project, "symbolic-ref", "-q", "--short", "HEAD", check=False)
+    if out.returncode:
+        return git(project, "rev-parse", "HEAD").stdout.strip()
+    return out.stdout.strip()
+
+
+def branch_is_ahead(project, branch, base):
+    """Whether an existing local `branch` holds commits `base` does not."""
+    if git(project, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode:
+        return False
+    return git(project, "rev-list", "--count", f"{base}..{branch}").stdout.strip() != "0"
 
 
 def propagate(project, skills):
     """Vendor, then open a PR that merges itself once the project's CI passes."""
     branch = branch_name(skills)
+
+    if is_dirty(project):
+        raise TargetError(f"{project}: working tree is dirty, nothing was changed")
+
     default = default_branch(project)
-
     git(project, "fetch", "origin", default)
-    git(project, "checkout", "-B", branch, f"origin/{default}")
 
-    for skill in skills:
-        vendor(project, skill, skill_sha(skill))
+    # checkout -B would reset the branch to origin, and the later
+    # --force-with-lease still passes: the lease is against the remote ref this
+    # machine last pushed, so it never notices this machine discarding its own
+    # commits.
+    if branch_is_ahead(project, branch, f"origin/{default}"):
+        raise TargetError(
+            f"{project}: branch {branch} holds commits not in origin/{default}, nothing was changed"
+        )
 
-    git(project, "add", ".claude/skills")
-    if not git(project, "diff", "--cached", "--quiet", check=False).returncode:
-        print(f"{project}: nothing changed after vendoring")
-        git(project, "checkout", default)
-        return
+    starting_ref = current_ref(project)
+    try:
+        git(project, "checkout", "-B", branch, f"origin/{default}")
 
-    listed = ", ".join(sorted(skills))
-    git(project, "commit", "-m", f"Refresh vendored {listed} from agent-skills")
-    git(project, "push", "-u", "origin", branch, "--force-with-lease")
+        for skill in skills:
+            vendor(project, skill, skill_sha(skill))
 
-    subprocess.run(
-        ["gh", "pr", "create",
-         "--title", f"Refresh vendored {listed}",
-         "--body", "Vendored copy refreshed from sibson/agent-skills, where the "
-                   "change was reviewed. This PR exists for CI and the record."],
-        check=True, cwd=str(project),
-    )
-    subprocess.run(["gh", "pr", "merge", "--auto", "--squash"], check=True, cwd=str(project))
-    git(project, "checkout", default)
+        git(project, "add", ".claude/skills")
+        if not git(project, "diff", "--cached", "--quiet", check=False).returncode:
+            print(f"{project}: nothing changed after vendoring")
+            return
+
+        listed = ", ".join(sorted(skills))
+        git(project, "commit", "-m", f"Refresh vendored {listed} from agent-skills")
+        git(project, "push", "-u", "origin", branch, "--force-with-lease")
+
+        gh(project, "pr", "create",
+           "--title", f"Refresh vendored {listed}",
+           "--body", "Vendored copy refreshed from sibson/agent-skills, where the "
+                     "change was reviewed. This PR exists for CI and the record.")
+        gh(project, "pr", "merge", "--auto", "--squash", "--delete-branch")
+    finally:
+        restored = git(project, "checkout", starting_ref, check=False)
+        if restored.returncode:
+            print(f"{project}: left on {branch}, could not return to {starting_ref}: "
+                  f"{restored.stderr.strip()}", file=sys.stderr)
 
 
 def main(argv):
@@ -185,12 +230,18 @@ def main(argv):
 
     args = argv[1:]
     if args and args[0] == "--propagate":
+        failed = False
         for project, skills, orphaned in survey():
             for skill in orphaned:
                 print(f"{project}: {skill} is no longer in agent-skills", file=sys.stderr)
-            if skills:
+            if not skills:
+                continue
+            try:
                 propagate(project, skills)
-        return 0
+            except TargetError as err:
+                print(err, file=sys.stderr)
+                failed = True
+        return 1 if failed else 0
 
     if args and args[0] == "--check":
         findings = [(p, s, o) for p, s, o in survey() if s or o]

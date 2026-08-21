@@ -2,6 +2,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 import unittest.mock
@@ -186,6 +187,68 @@ class SurveyTests(unittest.TestCase):
             report,
             [(self.project, ["writing-code-comments"], ["ghost-skill"])],
         )
+
+
+class PropagateGuardTests(unittest.TestCase):
+    """Real throwaway repos: the guards read git state, so a mock proves nothing."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def git(self, cwd, *args):
+        return subprocess.run(
+            ["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@t",
+             "-c", "commit.gpgsign=false", *args],
+            capture_output=True, text=True, check=True,
+        ).stdout
+
+    def make_repo(self, name):
+        repo = self.dir / name
+        repo.mkdir()
+        self.git(repo, "init", "-b", "main", "-q")
+        (repo / "work.txt").write_text("committed\n")
+        self.git(repo, "add", "work.txt")
+        self.git(repo, "commit", "-qm", "initial")
+        return repo
+
+    def make_clone(self, name):
+        origin = self.make_repo(name + "-origin")
+        clone = self.dir / name
+        self.git(self.dir, "clone", "-q", str(origin), str(clone))
+        return clone
+
+    def test_dirty_target_is_skipped_untouched(self):
+        project = self.make_repo("project")
+        (project / "work.txt").write_text("edited, never staged\n")
+
+        with self.assertRaises(sync.TargetError) as cm:
+            sync.propagate(project, ["writing-code-comments"])
+
+        self.assertIn(str(project), str(cm.exception))
+        self.assertIn("nothing was changed", str(cm.exception))
+        self.assertEqual((project / "work.txt").read_text(), "edited, never staged\n")
+        self.assertFalse((project / ".claude").exists())
+        self.assertEqual(self.git(project, "branch", "--show-current").strip(), "main")
+
+    def test_branch_holding_unmerged_commits_is_skipped(self):
+        project = self.make_clone("project")
+        branch = sync.branch_name(["writing-code-comments"])
+        self.git(project, "checkout", "-q", "-b", branch)
+        (project / "unmerged.txt").write_text("work only on the propagate branch\n")
+        self.git(project, "add", "unmerged.txt")
+        self.git(project, "commit", "-qm", "unmerged")
+        head = self.git(project, "rev-parse", branch).strip()
+        self.git(project, "checkout", "-q", "main")
+
+        with self.assertRaises(sync.TargetError) as cm:
+            sync.propagate(project, ["writing-code-comments"])
+
+        self.assertIn(branch, str(cm.exception))
+        self.assertIn("nothing was changed", str(cm.exception))
+        self.assertEqual(self.git(project, "rev-parse", branch).strip(), head)
+        self.assertEqual(self.git(project, "branch", "--show-current").strip(), "main")
 
 
 if __name__ == "__main__":

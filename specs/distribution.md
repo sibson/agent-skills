@@ -125,9 +125,19 @@ manual step, once per clone of `agent-skills`, and an unset `hooksPath` is a
 silent no-op — so `bin/sync` checks it and says so when it is missing.
 
 Each stale target gets a branch, a commit, and
-`gh pr merge --auto --squash`. It merges itself when CI passes. The review that
-matters already happened in `agent-skills`; the downstream PR exists for CI and
-the audit trail.
+`gh pr merge --auto --squash --delete-branch`. It merges itself when CI passes.
+The review that matters already happened in `agent-skills`; the downstream PR
+exists for CI and the audit trail.
+
+The sweep runs unattended, from a hook, against checkouts holding work that has
+nothing to do with skills, so it refuses any target whose state it does not
+fully understand rather than working around it: a dirty working tree, a
+propagate branch carrying commits `origin/<default>` does not have, or an
+unreadable `origin/HEAD`. Each refusal names the path, says nothing was
+changed, and leaves the other targets to run; `--propagate` exits non-zero if
+any target was refused or failed. Nothing is stashed, reset, or guessed on the
+maintainer's behalf, and whatever ref the checkout was on is restored on every
+exit path.
 
 ## Rule changes
 
