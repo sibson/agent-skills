@@ -23,6 +23,7 @@ def read_stamp(dest):
     try:
         return json.loads(path.read_text())
     except json.JSONDecodeError:
+        print(f"warning: unreadable stamp at {path}, treating {path.parent.name} as not ours", file=sys.stderr)
         return None
 
 
@@ -37,6 +38,8 @@ def vendor(project, skill, sha):
         raise SystemExit(f"no such skill: {skill}")
 
     dest = skill_dir(project) / skill
+    if dest.is_file():
+        raise SystemExit(f"destination is a file, not a directory: {dest}")
     if dest.exists():
         shutil.rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)

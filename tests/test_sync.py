@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
@@ -60,6 +62,29 @@ class VendorTests(unittest.TestCase):
 
     def test_vendored_skills_on_a_project_with_no_skills_dir(self):
         self.assertEqual(sync.vendored_skills(self.project), {})
+
+    def test_vendored_skills_warns_on_a_corrupt_stamp_and_omits_it(self):
+        broken = self.project / ".claude" / "skills" / "writing-code-comments"
+        broken.mkdir(parents=True)
+        (broken / sync.STAMP).write_text("{not json")
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            found = sync.vendored_skills(self.project)
+
+        self.assertEqual(found, {})
+        self.assertIn(str(broken / sync.STAMP), stderr.getvalue())
+        self.assertIn("writing-code-comments", stderr.getvalue())
+
+    def test_vendor_over_a_destination_that_is_a_plain_file_exits_cleanly(self):
+        dest = sync.skill_dir(self.project) / "writing-code-comments"
+        dest.parent.mkdir(parents=True)
+        dest.write_text("not a directory")
+
+        with self.assertRaises(SystemExit) as cm:
+            sync.vendor(self.project, "writing-code-comments", "abc123")
+
+        self.assertIn(str(dest), str(cm.exception))
 
 
 if __name__ == "__main__":
