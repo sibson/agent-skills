@@ -87,5 +87,45 @@ class VendorTests(unittest.TestCase):
         self.assertIn(str(dest), str(cm.exception))
 
 
+class StaleTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_no_stale_when_versions_match(self):
+        sync.vendor(self.project, "writing-code-comments", "abc123")
+
+        current = {"writing-code-comments": "abc123"}
+        self.assertEqual(sync.stale_skills(self.project, current), [])
+
+    def test_stale_when_canonical_moved_on(self):
+        sync.vendor(self.project, "writing-code-comments", "abc123")
+
+        current = {"writing-code-comments": "def456"}
+        self.assertEqual(sync.stale_skills(self.project, current), ["writing-code-comments"])
+
+    def test_skill_deleted_upstream_is_not_stale(self):
+        sync.vendor(self.project, "writing-code-comments", "abc123")
+
+        self.assertEqual(sync.stale_skills(self.project, {}), [])
+
+
+class TargetsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_reads_paths_skipping_comments_and_blanks(self):
+        listing = self.dir / ".targets"
+        listing.write_text("# projects that vendor from here\n\n~/src/vncdotool\n")
+
+        self.assertEqual(sync.read_targets(listing), [Path("~/src/vncdotool").expanduser()])
+
+    def test_missing_targets_file_is_empty(self):
+        self.assertEqual(sync.read_targets(self.dir / ".absent"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -59,3 +59,91 @@ def vendored_skills(project):
         if stamp and stamp.get("source") == "agent-skills":
             found[entry.name] = stamp.get("version")
     return found
+
+
+def read_targets(path=REPO / ".targets"):
+    path = Path(path)
+    if not path.is_file():
+        return []
+
+    targets = []
+    for line in path.read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            targets.append(Path(line).expanduser())
+    return targets
+
+
+def skill_sha(skill):
+    out = subprocess.run(
+        ["git", "-C", str(REPO), "log", "-1", "--format=%H", "--", f"skills/{skill}"],
+        capture_output=True, text=True, check=True,
+    )
+    return out.stdout.strip()
+
+
+def current_shas(skills):
+    return {skill: skill_sha(skill) for skill in skills}
+
+
+def stale_skills(project, current):
+    return [
+        skill for skill, version in vendored_skills(project).items()
+        if skill in current and current[skill] != version
+    ]
+
+
+def hooks_path_ok():
+    out = subprocess.run(
+        ["git", "-C", str(REPO), "config", "core.hooksPath"],
+        capture_output=True, text=True,
+    )
+    return out.stdout.strip() == ".githooks"
+
+
+def survey():
+    """Every target with the skills it vendors that are behind canonical."""
+    report = []
+    for project in read_targets():
+        vendored = vendored_skills(project)
+        if not vendored:
+            continue
+        report.append((project, stale_skills(project, current_shas(vendored))))
+    return report
+
+
+def main(argv):
+    if not hooks_path_ok():
+        print(
+            "warning: core.hooksPath is not .githooks, so post-merge will never fire.\n"
+            "         run: git config core.hooksPath .githooks",
+            file=sys.stderr,
+        )
+
+    args = argv[1:]
+    if args and args[0] == "--check":
+        stale = [(p, s) for p, s in survey() if s]
+        for project, skills in stale:
+            print(f"stale: {project} — {', '.join(skills)}")
+        if not stale:
+            print("every vendored skill is current")
+        return 1 if stale else 0
+
+    if not args:
+        print("usage: sync --check | sync <project> [skill]", file=sys.stderr)
+        return 2
+
+    project = Path(args[0]).expanduser()
+    skills = args[1:] or sorted(vendored_skills(project))
+    if not skills:
+        print(f"{project} vendors nothing from agent-skills", file=sys.stderr)
+        return 2
+
+    for skill in skills:
+        dest = vendor(project, skill, skill_sha(skill))
+        print(f"vendored {skill} -> {dest}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
