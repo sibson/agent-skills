@@ -126,6 +126,55 @@ def survey():
     return report
 
 
+def branch_name(skills):
+    return "agent-skills/" + "-".join(sorted(skills))
+
+
+def git(project, *args, check=True):
+    return subprocess.run(["git", "-C", str(project), *args], check=check,
+                          capture_output=True, text=True)
+
+
+def default_branch(project):
+    out = git(project, "symbolic-ref", "refs/remotes/origin/HEAD", check=False)
+    if out.returncode:
+        # A clone made with --single-branch has no origin/HEAD to read.
+        return "main"
+    return out.stdout.strip().rsplit("/", 1)[-1]
+
+
+def propagate(project, skills):
+    """Vendor, then open a PR that merges itself once the project's CI passes."""
+    branch = branch_name(skills)
+    default = default_branch(project)
+
+    git(project, "fetch", "origin", default)
+    git(project, "checkout", "-B", branch, f"origin/{default}")
+
+    for skill in skills:
+        vendor(project, skill, skill_sha(skill))
+
+    git(project, "add", ".claude/skills")
+    if not git(project, "diff", "--cached", "--quiet", check=False).returncode:
+        print(f"{project}: nothing changed after vendoring")
+        git(project, "checkout", default)
+        return
+
+    listed = ", ".join(sorted(skills))
+    git(project, "commit", "-m", f"Refresh vendored {listed} from agent-skills")
+    git(project, "push", "-u", "origin", branch, "--force-with-lease")
+
+    subprocess.run(
+        ["gh", "pr", "create",
+         "--title", f"Refresh vendored {listed}",
+         "--body", "Vendored copy refreshed from sibson/agent-skills, where the "
+                   "change was reviewed. This PR exists for CI and the record."],
+        check=True, cwd=str(project),
+    )
+    subprocess.run(["gh", "pr", "merge", "--auto", "--squash"], check=True, cwd=str(project))
+    git(project, "checkout", default)
+
+
 def main(argv):
     if not hooks_path_ok():
         print(
@@ -135,6 +184,14 @@ def main(argv):
         )
 
     args = argv[1:]
+    if args and args[0] == "--propagate":
+        for project, skills, orphaned in survey():
+            for skill in orphaned:
+                print(f"{project}: {skill} is no longer in agent-skills", file=sys.stderr)
+            if skills:
+                propagate(project, skills)
+        return 0
+
     if args and args[0] == "--check":
         findings = [(p, s, o) for p, s, o in survey() if s or o]
         for project, stale, orphaned in findings:

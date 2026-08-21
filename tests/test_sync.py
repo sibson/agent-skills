@@ -4,6 +4,7 @@ import io
 import json
 import tempfile
 import unittest
+import unittest.mock
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
@@ -139,6 +140,52 @@ class TargetsTests(unittest.TestCase):
 
     def test_missing_targets_file_is_empty(self):
         self.assertEqual(sync.read_targets(self.dir / ".absent"), [])
+
+
+class BranchNameTests(unittest.TestCase):
+    def test_names_the_branch_after_the_skills_it_carries(self):
+        self.assertEqual(
+            sync.branch_name(["writing-code-comments"]),
+            "agent-skills/writing-code-comments",
+        )
+
+    def test_several_skills_share_one_branch(self):
+        self.assertEqual(
+            sync.branch_name(["writing-code-comments", "arming-task-watchdogs"]),
+            "agent-skills/arming-task-watchdogs-writing-code-comments",
+        )
+
+
+class SurveyTests(unittest.TestCase):
+    # survey() takes no arguments and calls read_targets() with no path,
+    # always pointed at REPO/.targets. To exercise it without mutating that
+    # real file, write a temporary one and patch read_targets to read it
+    # (the same function, just handed an explicit path) rather than editing
+    # survey()'s signature to accept one.
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_buckets_stale_and_orphaned_skills_separately(self):
+        sync.vendor(self.project, "writing-code-comments", "not-the-current-sha")
+        ghost = sync.skill_dir(self.project) / "ghost-skill"
+        ghost.mkdir(parents=True)
+        sync.write_stamp(ghost, "ghost-skill", "abc123")
+
+        targets_file = self.project / ".targets"
+        targets_file.write_text(str(self.project) + "\n")
+        real_read_targets = sync.read_targets
+
+        with unittest.mock.patch.object(
+            sync, "read_targets", lambda: real_read_targets(targets_file)
+        ):
+            report = sync.survey()
+
+        self.assertEqual(
+            report,
+            [(self.project, ["writing-code-comments"], ["ghost-skill"])],
+        )
 
 
 if __name__ == "__main__":
