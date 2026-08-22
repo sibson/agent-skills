@@ -58,6 +58,11 @@ is. Before writing, name the source of the fact to yourself:
   ("as observed on VMware ESXi"), not what the vendor supposedly does.
 - **The code elsewhere** — then it is probably redundant; re-run Mode A.
 
+Cite a source by naming it, not by its identifier. `R3`, `N2`, `#264` are
+lookups, not citations — the reader cannot check one without opening
+something else and searching it. Name the constraint in the comment; if the
+document is worth pointing at, point at it by title.
+
 No source? You are inferring a story from a shape in the code. Write nothing.
 
 This is the most damaging failure mode, because the output is indistinguishable
@@ -67,6 +72,11 @@ readers trust it more than the code. Hedged phrasing is not a fix — "some
 servers may" with no source is the same guess wearing a hat.
 
 ## Mode B — Sweep
+
+Sweep the diff you are about to commit, not the branch you are about to open
+a PR on. A sweep deferred to PR time has to be applied across every commit
+that has landed since, and across a stack of PRs it means rebasing the stack
+to fix comments. Keep a final pass at PR time for what arrived by rebase.
 
 Auditing a diff, branch, or file:
 
@@ -216,6 +226,7 @@ language be surprised later? Restore it only then.
 | Anything in the language reference, library docs, or spec | delete |
 | Describes the change: "now watches", "no longer needs", "was previously" | delete — commit-message material |
 | Names the task, issue, PR, or an alternative you rejected | delete — commit-message and `docs/` material |
+| Cites a requirement or issue by bare identifier: `R3`, `N2`, `#264` | rewrite — name the constraint, or the document by title |
 | Explains why the design is *this* rather than something else | delete — that is the commit body |
 | File header saying what the file is for, or which env vars it reads | delete — the name says the first, the code says the second |
 | True when written, false now: names a deleted file, a removed path, a caller that stopped calling | delete, and check its neighbours — rot arrives in clusters |
