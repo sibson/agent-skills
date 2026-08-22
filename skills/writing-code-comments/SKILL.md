@@ -39,8 +39,8 @@ the PR, and `docs/`. A fact you just wrote in a commit body is already housed;
 repeating it in a comment makes a second copy that drifts from the first. When
 the repo's policy routes rationale to commits or `docs/`, that routing decides
 the verdict — the comment goes, even where the fact is genuinely surprising and
-lives nowhere in the code. Read the commit body before keeping any comment that
-explains *why*.
+lives nowhere in the code. Before keeping any comment that explains *why*, ask
+what the commit message for this change says — or will say.
 
 Can't fill it? Write no comment. That is the finished, correct outcome — not a
 failure to be papered over with a shorter comment.
@@ -58,10 +58,11 @@ is. Before writing, name the source of the fact to yourself:
   ("as observed on VMware ESXi"), not what the vendor supposedly does.
 - **The code elsewhere** — then it is probably redundant; re-run Mode A.
 
-Cite a source by naming it, not by its identifier. `R3`, `N2`, `#264` are
-lookups, not citations — the reader cannot check one without opening
-something else and searching it. Name the constraint in the comment; if the
-document is worth pointing at, point at it by title.
+Cite a source by naming it, not by its identifier. `R3` and `N2` are lookups,
+not citations — the reader cannot check one without opening something else and
+searching it. Name the constraint in the comment; if the document is worth
+pointing at, point at it by title. An issue or PR number is not a citation to
+fix but a comment to delete — that fact belongs in the commit message.
 
 No source? You are inferring a story from a shape in the code. Write nothing.
 
@@ -134,7 +135,7 @@ it. Decide by naming, out loud, where the fact lives if the comment goes:
 The commit body, the PR, the README, the code itself — any of those is a
 delete. Only "nowhere, and the next reader hits it at this line" is a keep.
 Anything written to explain a decision made *in this branch* starts as a
-delete: that is what the commit message is, and you have already written it.
+delete: that is what the commit message is for, and you are about to write it.
 
 ## Mode C — Changelog entries
 
@@ -226,7 +227,7 @@ language be surprised later? Restore it only then.
 | Anything in the language reference, library docs, or spec | delete |
 | Describes the change: "now watches", "no longer needs", "was previously" | delete — commit-message material |
 | Names the task, issue, PR, or an alternative you rejected | delete — commit-message and `docs/` material |
-| Cites a requirement or issue by bare identifier: `R3`, `N2`, `#264` | rewrite — name the constraint, or the document by title |
+| Cites a requirement by bare identifier: `R3`, `N2` | rewrite — name the constraint, or the document by title |
 | Explains why the design is *this* rather than something else | delete — that is the commit body |
 | File header saying what the file is for, or which env vars it reads | delete — the name says the first, the code says the second |
 | True when written, false now: names a deleted file, a removed path, a caller that stopped calling | delete, and check its neighbours — rot arrives in clusters |
