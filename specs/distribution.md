@@ -139,8 +139,9 @@ propagate branch carrying commits `origin/<default>` does not have, or an
 unreadable `origin/HEAD`. Each refusal names the path, says nothing was
 changed, and leaves the other targets to run; `--propagate` exits non-zero if
 any target was refused or failed. Nothing is stashed, reset, or guessed on the
-maintainer's behalf, and whatever ref the checkout was on is restored on every
-exit path.
+maintainer's behalf. The ref the checkout started on is restored on every exit
+path, or, if that restoring checkout itself fails, the failure is printed
+naming the branch the target is left on.
 
 ## Rule changes
 

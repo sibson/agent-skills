@@ -220,19 +220,29 @@ class PropagateGuardTests(unittest.TestCase):
         return clone
 
     def test_dirty_target_is_skipped_untouched(self):
-        # A clone, because make_repo has no remote: strip the guard from a
-        # remoteless target and the run dies at default_branch() instead,
-        # never reaching the vendoring these assertions cover.
-        project = self.make_clone("project")
-        (project / "work.txt").write_text("edited, never staged\n")
+        # The dirtied file must already be committed, identically, on both
+        # HEAD and origin/main: checkout -B only carries a dirty file across
+        # when it matches on both refs, and only then does vendor()'s rmtree
+        # reach it. work.txt (vendor() never touches it) would not catch a
+        # guard that stopped guarding.
+        origin = self.make_repo("project-origin")
+        skill = origin / ".claude" / "skills" / "writing-code-comments" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("vendored content\n")
+        self.git(origin, "add", ".claude")
+        self.git(origin, "commit", "-qm", "vendor skill")
+        project = self.dir / "project"
+        self.git(self.dir, "clone", "-q", str(origin), str(project))
+
+        dest = project / ".claude" / "skills" / "writing-code-comments" / "SKILL.md"
+        dest.write_text("edited, never staged\n")
 
         with self.assertRaises(sync.TargetError) as cm:
             sync.propagate(project, ["writing-code-comments"])
 
         self.assertIn(str(project), str(cm.exception))
         self.assertIn("nothing was changed", str(cm.exception))
-        self.assertEqual((project / "work.txt").read_text(), "edited, never staged\n")
-        self.assertFalse((project / ".claude").exists())
+        self.assertEqual(dest.read_text(), "edited, never staged\n")
         self.assertEqual(self.git(project, "branch", "--show-current").strip(), "main")
 
     def test_branch_holding_unmerged_commits_is_skipped(self):

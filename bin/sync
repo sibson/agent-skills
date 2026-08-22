@@ -195,7 +195,7 @@ def propagate(project, skills):
         )
 
     starting_ref = current_ref(project)
-    opened = False
+    pushed = False
     try:
         git(project, "checkout", "-B", branch, f"origin/{default}")
 
@@ -210,20 +210,20 @@ def propagate(project, skills):
         listed = ", ".join(sorted(skills))
         git(project, "commit", "-m", f"Refresh vendored {listed} from agent-skills")
         git(project, "push", "-u", "origin", branch, "--force-with-lease")
+        pushed = True
 
         created = gh(project, "pr", "create",
                      "--title", f"Refresh vendored {listed}",
                      "--body", "Vendored copy refreshed from sibson/agent-skills, where the "
                                "change was reviewed. This PR exists for CI and the record.")
-        gh(project, "pr", "merge", "--auto", "--squash", "--delete-branch")
         print(f"{project}: {created.stdout.strip()}")
-        opened = True
+        gh(project, "pr", "merge", "--auto", "--squash", "--delete-branch")
     finally:
         restored = git(project, "checkout", starting_ref, check=False)
         if restored.returncode:
             print(f"{project}: left on {branch}, could not return to {starting_ref}: "
                   f"{restored.stderr.strip()}", file=sys.stderr)
-        elif opened:
+        elif pushed:
             # --delete-branch reaches the server's copy only, and the squash
             # lands a sha that is not the one pushed: a survivor here reads as
             # unpushed work to branch_is_ahead forever, and as unmerged to git,
@@ -279,7 +279,11 @@ def main(argv):
         return 2
 
     for skill in skills:
-        dest = vendor(project, skill, skill_sha(skill))
+        try:
+            dest = vendor(project, skill, skill_sha(skill))
+        except TargetError as err:
+            print(err, file=sys.stderr)
+            return 1
         print(f"vendored {skill} -> {dest}")
     return 0
 
