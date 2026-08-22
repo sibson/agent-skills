@@ -1,6 +1,6 @@
 # Sharing skills across projects and into cloud sessions
 
-Status: design, awaiting review. Lands as `agent-skills/specs/distribution.md`.
+Status: built. `bin/sync` and `.githooks/post-merge` implement what follows.
 
 ## Problem
 
@@ -89,13 +89,19 @@ The sync script never runs in a container and the container never fetches
 
 ### What sync knows
 
-`bin/sync <project> <skill>` vendors a skill and stamps the copy's frontmatter
-with `source: agent-skills` and the canonical commit sha.
+`bin/sync <project> <skill>` vendors a skill and writes an `.agent-skills.json`
+beside it naming the source and the canonical commit sha. The stamp is a
+sidecar rather than added frontmatter because an unrecognised frontmatter key
+risks failing skill validation, and a skill that fails to load is the silent
+absence this repo exists to remove.
 
-`bin/sync <project>` with no skill name scans the project's
-`.claude/skills/*/SKILL.md` for that marker and refreshes what it finds. The
-target repo's own vendored files record what it pulls, so there is no separate
-per-project skill list to drift.
+`bin/sync <project>` with no skill name reads those stamps and refreshes what
+it finds. The target repo's own vendored files record what it pulls, so there
+is no separate per-project skill list to drift.
+
+A stamp that cannot be parsed is reported rather than skipped quietly: read as
+"not ours", the skill would drop out of every later refresh and never be
+mentioned again.
 
 `.targets` in `agent-skills` lists the local checkouts that vendor anything —
 `~/src/vncdotool` to start, others as they take a skill. It exists only so the
