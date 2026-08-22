@@ -12,6 +12,10 @@ SKILLS = REPO / "skills"
 STAMP = ".agent-skills.json"
 
 
+class TargetError(Exception):
+    """One target cannot be propagated to. The sweep reports it and moves on."""
+
+
 def skill_dir(project):
     return Path(project) / ".claude" / "skills"
 
@@ -39,7 +43,9 @@ def vendor(project, skill, sha):
 
     dest = skill_dir(project) / skill
     if dest.is_file():
-        raise SystemExit(f"destination is a file, not a directory: {dest}")
+        # A missing skill is every target's fault at once and stops the sweep;
+        # a stray file here is this target's alone, so the rest still get done.
+        raise TargetError(f"{project}: destination is a file, not a directory: {dest}")
     if dest.exists():
         shutil.rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -130,10 +136,6 @@ def branch_name(skills):
     return "agent-skills/" + "-".join(sorted(skills))
 
 
-class TargetError(Exception):
-    """One target cannot be propagated to. The sweep reports it and moves on."""
-
-
 def git(project, *args, check=True):
     out = subprocess.run(["git", "-C", str(project), *args], capture_output=True, text=True)
     if check and out.returncode:
@@ -193,6 +195,7 @@ def propagate(project, skills):
         )
 
     starting_ref = current_ref(project)
+    opened = False
     try:
         git(project, "checkout", "-B", branch, f"origin/{default}")
 
@@ -208,16 +211,24 @@ def propagate(project, skills):
         git(project, "commit", "-m", f"Refresh vendored {listed} from agent-skills")
         git(project, "push", "-u", "origin", branch, "--force-with-lease")
 
-        gh(project, "pr", "create",
-           "--title", f"Refresh vendored {listed}",
-           "--body", "Vendored copy refreshed from sibson/agent-skills, where the "
-                     "change was reviewed. This PR exists for CI and the record.")
+        created = gh(project, "pr", "create",
+                     "--title", f"Refresh vendored {listed}",
+                     "--body", "Vendored copy refreshed from sibson/agent-skills, where the "
+                               "change was reviewed. This PR exists for CI and the record.")
         gh(project, "pr", "merge", "--auto", "--squash", "--delete-branch")
+        print(f"{project}: {created.stdout.strip()}")
+        opened = True
     finally:
         restored = git(project, "checkout", starting_ref, check=False)
         if restored.returncode:
             print(f"{project}: left on {branch}, could not return to {starting_ref}: "
                   f"{restored.stderr.strip()}", file=sys.stderr)
+        elif opened:
+            # --delete-branch reaches the server's copy only, and the squash
+            # lands a sha that is not the one pushed: a survivor here reads as
+            # unpushed work to branch_is_ahead forever, and as unmerged to git,
+            # hence -D.
+            git(project, "branch", "-D", branch)
 
 
 def main(argv):

@@ -78,12 +78,12 @@ class VendorTests(unittest.TestCase):
         self.assertIn(str(broken / sync.STAMP), stderr.getvalue())
         self.assertIn("writing-code-comments", stderr.getvalue())
 
-    def test_vendor_over_a_destination_that_is_a_plain_file_exits_cleanly(self):
+    def test_vendor_over_a_destination_that_is_a_plain_file_refuses_that_target(self):
         dest = sync.skill_dir(self.project) / "writing-code-comments"
         dest.parent.mkdir(parents=True)
         dest.write_text("not a directory")
 
-        with self.assertRaises(SystemExit) as cm:
+        with self.assertRaises(sync.TargetError) as cm:
             sync.vendor(self.project, "writing-code-comments", "abc123")
 
         self.assertIn(str(dest), str(cm.exception))
@@ -220,7 +220,10 @@ class PropagateGuardTests(unittest.TestCase):
         return clone
 
     def test_dirty_target_is_skipped_untouched(self):
-        project = self.make_repo("project")
+        # A clone, because make_repo has no remote: strip the guard from a
+        # remoteless target and the run dies at default_branch() instead,
+        # never reaching the vendoring these assertions cover.
+        project = self.make_clone("project")
         (project / "work.txt").write_text("edited, never staged\n")
 
         with self.assertRaises(sync.TargetError) as cm:
@@ -249,6 +252,17 @@ class PropagateGuardTests(unittest.TestCase):
         self.assertIn("nothing was changed", str(cm.exception))
         self.assertEqual(self.git(project, "rev-parse", branch).strip(), head)
         self.assertEqual(self.git(project, "branch", "--show-current").strip(), "main")
+
+    def test_target_with_an_unreadable_origin_head_is_skipped(self):
+        project = self.make_clone("project")
+        self.git(project, "symbolic-ref", "-d", "refs/remotes/origin/HEAD")
+
+        with self.assertRaises(sync.TargetError) as cm:
+            sync.propagate(project, ["writing-code-comments"])
+
+        self.assertIn(str(project), str(cm.exception))
+        self.assertIn("git remote set-head origin -a", str(cm.exception))
+        self.assertFalse((project / ".claude").exists())
 
 
 if __name__ == "__main__":
