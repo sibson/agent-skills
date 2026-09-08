@@ -1,6 +1,6 @@
 ---
 name: writing-code-comments
-description: Use when about to write or edit a comment, docstring, module header, CHANGELOG entry, or PR/commit description in any language, and when auditing a diff, branch, file, changelog section, or PR body for prose quality — including when review feedback calls comments, entries, or PR descriptions verbose, redundant, obvious, noisy, restating the code, oversized for the diff, or when a repo's conventions file has a comments or PR-description policy to apply.
+description: Use when about to write or edit a comment, docstring, module header, CHANGELOG entry, or PR/commit description in any language, and when auditing a diff, branch, file, changelog section, or PR body for prose quality — including when review feedback calls comments, entries, or PR descriptions verbose, redundant, obvious, noisy, restating the code, oversized for the diff, hard to follow, long-winded or roundabout even where every fact belongs, or when a repo's conventions file has a comments or PR-description policy to apply.
 ---
 
 # Writing Code Comments
@@ -145,7 +145,10 @@ Auditing a diff, branch, or file:
    usually the next five lines.
 2. Classify each one. Judge **per sentence, not per block** — a block is not a
    unit, and one load-bearing sentence does not carry the ones around it.
-   - **keep** — every sentence in it carries a fact that lives nowhere else.
+   - **keep** — every sentence carries a fact that lives nowhere else, and
+     the block passes the shape test below.
+   - **reshape** — every fact belongs, and the prose does not: the same facts,
+     reordered and re-cut, nothing dropped and nothing added.
    - **rewrite** — the same facts, expressed better: a cryptic line opened
      back up, or a claim cut back to what its source actually supports. A
      rewrite carries *every* fact the original did.
@@ -155,6 +158,15 @@ Auditing a diff, branch, or file:
    is called. That block is a **delete**. Then ask separately, as a fresh
    Mode A decision, whether any surviving fact earns a new comment of its own —
    usually its home is the commit message or `docs/` instead.
+
+   **Keep is not the end of the block's turn.** A block whose every fact is
+   load-bearing can still be unreadable, and nothing above this line tests
+   for that: the question "where does this fact live" returns `nowhere` for
+   a well-shaped block and a tangled one alike. Run the shape test on every
+   block you were about to call keep, and take the reshape verdict when it
+   fails. This is the sweep's blind spot — a passage where every fact earned
+   its place reads as finished work, and the reviewer who calls it
+   long-winded is the first thing that tests it.
 3. Check every **kept** comment against the code as it stands now, not as it
    stood when the comment was written. A sweep that runs after a few commits
    of design change will find comments that were accurate when authored and
@@ -164,13 +176,22 @@ Auditing a diff, branch, or file:
    considered. Renames inside your own branch are the commonest source: grep
    the diff for every identifier and filename you renamed, and check the prose
    that names them — comments, docs and specs alike.
-4. Apply. Re-read each rewrite against Mode A as if authoring it fresh.
+4. Apply. Re-read each rewrite against Mode A as if authoring it fresh, and
+   each reshape against the shape test with the original out of sight — a
+   reshape checked against the sentence it replaces scores as an improvement
+   whether or not it reads well on its own.
 5. Report every verdict as a table, one row per block, with these columns:
 
-   | Block | Verdict | Fact it carries | Where else that fact lives |
-   |---|---|---|---|
+   | Block | Verdict | Fact it carries | Where else that fact lives | Shape |
+   |---|---|---|---|---|
 
-   Fill the last column for **every** row, keeps included. For a delete it
+   Fill the last column for every **keep** and **reshape** with the shape
+   check that decided it — `decision first`, `positive`, `one fact per
+   clause`, `names not back-references`, or the one it failed. A keep with a
+   blank shape column is a block that was never tested for shape, which is
+   how the tangled ones ship.
+
+   Fill the "where else" column for **every** row, keeps included. For a delete it
    names where the fact already is — the file and line, the commit subject,
    the doc heading, "the code below". For a keep it must read `nowhere`, and
    writing that word is a claim you are making: that you looked at the
@@ -239,6 +260,57 @@ states the fact rather than gesturing at it, and when it still reads correctly
 with the code hidden. **If your rewrite is shorter than the original but no
 clearer, the verdict was delete.** A block you are shortening because you
 cannot defend keeping it whole is a delete wearing a rewrite's label.
+
+### The shape test
+
+Every check above asks where a fact lives. None of them asks whether the
+prose is readable, so a block whose facts all belong passes the sweep in
+whatever order they were discovered — which is the order that produced them,
+not the order a reader needs. Run these four on every block you were about
+to keep. A block failing any of them is a **reshape**.
+
+1. **Decision first, not the derivation.** Lead with what the code does or
+   what was chosen. The background that led there goes after, or nowhere. A
+   block that opens with a server's behaviour and reaches the configuration
+   in its second sentence is written in discovery order.
+2. **State the case that holds.** Not one the reader has to invert. "requests
+   the Cursor pseudo-encoding" over "paints the cursor unless the client asks
+   for the Cursor pseudo-encoding" — the second makes the reader work out the
+   branch that actually applies.
+3. **One fact per clause.** Facts chained through `therefore`, `which`, a
+   colon and `and for the same reason` arrive as one breath the reader has to
+   unpack. Give each its own sentence, and let a `because` carry a causal
+   link that is real.
+4. **Name the thing, don't point back at it.** "the same way", "for that",
+   "for the same reason" all require the reader to still be holding an
+   earlier clause. Name the referent.
+
+A passage where all four failed and every fact was load-bearing:
+
+> **before** — x11vnc paints the X cursor into the framebuffer unless the
+> client asks for the Cursor pseudo-encoding, and at the scene geometry the
+> pointer rests on the scene rather than beside it. Its capture therefore
+> runs `--nocursor`, which puts a cursor rectangle in the fixture that a
+> replaying client has to discard the same way: `conditions.json` records
+> `nocursor` for that, alongside the pixel format and the JPEG quality, and
+> for the same reason.
+>
+> **the reshape** — x11vnc's capture runs `--nocursor`, which requests the
+> Cursor pseudo-encoding so the pointer arrives as its own rectangle rather
+> than painted into the framebuffer. `conditions.json` records it beside the
+> pixel format, because a replaying client has to discard that rectangle too.
+
+Two facts went in the cut, and both were checked against Mode A first rather
+than dropped for length: the JPEG quality was enumeration carrying nothing,
+and the pointer's position on the scene only answers "why does this matter
+here", which is commit-body material.
+
+**Reshape is not licence to trim.** The failure this skill warns about
+throughout — shortening a block you cannot defend keeping whole — reappears
+here wearing a new label. A reshape carries every fact that survived Mode A;
+if facts are leaving, that is a delete or a rewrite and it gets judged as
+one. The test is whether the result reads once and lands, not whether it is
+shorter. A reshape that came out longer and clearer is a good reshape.
 
 ## Mode C — Changelog entries
 
@@ -418,15 +490,20 @@ language be surprised later? Restore it only then.
 | A doc table cell so generic it could describe any row: "calls a client method" | rewrite to name the specific thing, or drop the column |
 | Compressed until the reasoning is gone | rewrite at full length; clarity outranks brevity |
 | Asserts what an external system does, with no cited spec or stated observation | delete, or rewrite down to what was actually observed |
-| A behaviour nothing in the code enforces, or a constraint from outside the file | keep |
+| A behaviour nothing in the code enforces, or a constraint from outside the file | keep, once it passes the shape test |
 | A PR/commit body with headers and a narrative for a diff a sentence would cover | delete the narrative — size the body to the diff (Mode E) |
+| Opens with the background and reaches the decision a sentence later | reshape — lead with the decision |
+| States the case that does not apply, leaving the reader to invert it: "X unless Y" | reshape — state the case that holds |
+| Facts chained through `therefore`, `which`, a colon and `for the same reason` | reshape — one fact per clause |
+| "the same way", "for that", "for the same reason" pointing back at an earlier clause | reshape — name the referent |
 
 ## Red flags — stop
 
 - "I'll add a short comment for clarity" — clarity of *what*? Name the fact or write nothing.
 - "This byte pattern only makes sense if the server does X" — you are guessing X. Say what the code matches, not why you think it exists.
 - "Every sentence in it is true and non-obvious" — not the test. Ask where the fact already lives: the code below, the docstring above, the module it wraps.
-- "The reviewer said verbose, I'll trim it" — trimming preserves the defect. Delete or rewrite.
+- "The reviewer said verbose, I'll trim it" — trimming preserves the defect. Delete, rewrite or reshape.
+- "Every fact in it belongs, so it's a keep" — that is the shape blind spot. Run the four checks before you write keep.
 - "Explaining what I changed helps the reviewer" — the diff does that. The comment must still read correctly on `main` a year later.
 - "This function is complex, it deserves a docstring" — complexity is a reason to fix the names first.
 - "That's the file header, it's orientation" — headers are in scope. Same test, same verdicts.
@@ -448,3 +525,5 @@ language be surprised later? Restore it only then.
 | "I hedged it, so it's honest" | An unsourced guess with "may" in front is still an unsourced guess. |
 | "The changelog entry should explain the fix" | It should name the symptom. The reader wants to know if it was *their* bug, not how it worked. |
 | "A Summary section makes the PR easier to scan" | A header pair on a one-line diff makes it slower to scan, not easier. Plain lines, sized to the diff, scan fastest. |
+| "Nothing in it is redundant, so it is finished" | Redundancy is one defect. Discovery order, inverted cases, chained clauses and back-references are four more, and no verdict above the shape test looks for them. |
+| "Reshaping it means writing it twice" | You wrote it in the order you worked it out. The reader needs the order they will read it in, once. |
