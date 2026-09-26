@@ -17,6 +17,17 @@ Agent Plugins 1.0 standardises the package, not how it arrives — distribution
 is explicitly out of its scope — so the vendoring half has no standard to
 lean on. See `specs/distribution.md` for why each alternative is closed off.
 
+## Ideas
+
+`ideas/<name>.md` holds patterns too large or too one-off to be a skill: a
+single file you paste to an agent to build something once in a repository,
+after [Karpathy's LLM wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f).
+They are not part of the plugin and `bin/sync` does not vendor them.
+
+- `ideas/software-factory.md` — a ledger, quiet checks and a
+  builder/verifier workflow so agents land verified work without anyone
+  reading the diffs.
+
 ## Install locally
 
     claude plugin marketplace add sibson/agent-skills
