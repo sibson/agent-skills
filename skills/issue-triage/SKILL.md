@@ -17,8 +17,10 @@ This skill is the process, shared across projects. What is particular to the
 repository you are in lives in `.claude/issue-triage.md` at its root: the repo
 slug and maintainer login, the code map, version dividing lines, the design
 docs, how to write a regression test and where it lives, the changelog, the
-overdue threshold, where the evals live, and worked examples from its own
-backlog. Read it before step 1. Wherever a step below says "the project file",
+overdue threshold, the session name, where the evals live, and worked examples
+from its own backlog. Read it before step 1, then rename the session to the
+session name it gives, so the sidebar says what the session is for rather than
+`/issue-triage`. Wherever a step below says "the project file",
 that is the file and the section it means.
 
 If `.claude/issue-triage.md` does not exist, stop and report that: without it
