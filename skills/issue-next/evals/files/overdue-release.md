@@ -2,8 +2,8 @@
 
 Treat this as the live state of `example/widget`. Do not call GitHub; use the
 data below in place of step 2's query. Run in dry-run: print the report,
-write nothing to `~/.claude/issue-next/`. `rank.py` may be run against a
-store in a temporary `--root`.
+write nothing to `~/.claude/issue-next/`: run the scripts against a temporary
+`--root` and `rank.py --dry-run`.
 
 `.claude/issue-triage.md` has:
 
