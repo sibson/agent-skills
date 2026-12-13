@@ -1,5 +1,2 @@
-# Local checkout paths. The repo is public and the sync only ever runs here.
-.targets
-
 # Eval harness and its run output: megabytes of model responses per sweep.
 .evalwork

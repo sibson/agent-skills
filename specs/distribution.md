@@ -1,11 +1,12 @@
 # Sharing skills across projects and into cloud sessions
 
-Status: built. `bin/sync` and `.githooks/post-merge` implement what follows.
+Status: built. The plugin is the one channel; local machines and cloud
+environments both install it.
 
 ## Problem
 
-`writing-code-comments` lives in `~/.claude/skills/` on one machine. A Claude
-Code cloud session never sees it: personal skills do not sync, and nothing
+`writing-code-comments` lived in `~/.claude/skills/` on one machine. A Claude
+Code cloud session never saw it: personal skills do not sync, and nothing
 reports the absence. The session that ran the vncdotool decoder workstream
 worked from `CLAUDE.md`'s four-paragraph comment section — a weaker subset of
 the skill — for an entire overnight run with no reason to suspect a fuller
@@ -17,28 +18,28 @@ owner's review caught them, not the agent's judgement.
 
 ## What the platform allows
 
-Established against the Claude Code docs and issue tracker, 2026-08-21. Each
-of these closes off an option that would otherwise be the obvious design:
+Checked against the Claude Code docs, 2026-12-13, and by running it: a fresh
+cloud session whose environment setup script installed the plugin listed
+`agent-skills:issue-triage` and `agent-skills:writing-code-comments`.
 
 | Mechanism | Reaches a cloud session? |
 |---|---|
-| Repo-committed `.claude/skills/<name>/SKILL.md` | yes, no install step |
+| Environment setup script running `claude plugin marketplace add` and `claude plugin install` | yes — the one channel used here |
+| Marketplace plugin via a repo's `extraKnownMarketplaces` | no — a cloud session does not add repo-declared marketplaces |
+| Repo-committed `.claude/skills/<name>/SKILL.md` | yes, but a copy that drifts from this repo |
 | `~/.claude/skills/` | no — sync is claude.ai to container, Anthropic-source only |
-| Marketplace plugin via `extraKnownMarketplaces` | no — external plugins need a manual `claude plugin install` |
 | Git submodule | no — cloud clones leave submodules uninitialized (#17293) |
 | Skill nested deeper than one level | no (#28266, #40640) |
 | Symlink into `.claude/skills/` | no — validation refuses them since ~v2.1.69 (#14836, #38051) |
 
-Two further findings shape the design. There is no bootstrap path in a cloud
-container — no dotfiles, no environment-setup UI, no `postStartCommand`; a
-`SessionStart` hook running `claude plugin install` headless is undocumented
-and unverified. And a `CLAUDE.md` that names an absent skill does not degrade
-gracefully: invoking the Skill tool with an unknown name errors, and has been
-reported to hang the session (#19150, #43866). A pointer is only safe where
-the file is guaranteed present.
+The setup script belongs to the environment, not the repo, so it reaches only
+the sessions of whoever owns that environment. That is accepted: the skills
+serve one maintainer's projects.
 
-So a committed copy is the only channel that reaches a cloud session, and
-every alternative that would avoid copies is closed.
+A `CLAUDE.md` that names an absent skill does not degrade gracefully:
+invoking the Skill tool with an unknown name errors, and has been reported to
+hang the session (#19150, #43866). A project that names a plugin skill is safe
+only where the environment installs the plugin.
 
 ### Agent Plugins 1.0
 
@@ -47,16 +48,14 @@ steering committee from Amazon, Cursor, Microsoft, OpenAI, Vercel and Google.
 A plugin is a directory with `plugin.json` at its root and skills under
 `skills/{name}/SKILL.md`.
 
-Two of its rules are the same constraints found above, now stated normatively
-rather than observed as client bugs: clients "MUST NOT recursively search
-deeper descendants" than the immediate children of `skills/`, and a symlink
-resolving outside the plugin root must be rejected.
+Two of its rules are constraints found above, stated normatively: clients
+"MUST NOT recursively search deeper descendants" than the immediate children
+of `skills/`, and a symlink resolving outside the plugin root must be
+rejected.
 
-What it does not do is carry a skill to a cloud session. Distribution —
-"registries, marketplaces, installation, and updates" — is explicitly out of
-scope and left to each client. The standard makes the package portable across
-Codex, Cursor, Copilot, Gemini CLI and the rest; it does not change how the
-package arrives. Vendoring stays.
+Distribution — "registries, marketplaces, installation, and updates" — is
+explicitly out of scope and left to each client, so the standard does not
+carry a skill to a cloud session.
 
 `marketplace.json` is therefore not part of the standard and remains
 client-specific.
@@ -70,84 +69,20 @@ coexist without conflict.
 
 ## Design
 
-### `sibson/agent-skills`
-
 The repo root is an Agent Plugins 1.0 plugin: `plugin.json` at the root,
-skills under `skills/<name>/SKILL.md`. That one layout serves two channels:
+skills under `skills/<name>/SKILL.md`, and `.claude-plugin/marketplace.json`
+making it installable.
 
-- **Local machines** — `.claude-plugin/marketplace.json` makes it installable.
-  `claude plugin marketplace add sibson/agent-skills` plus one
-  `claude plugin install` covers every project on the machine, and updates
-  arrive by pulling the marketplace.
-- **Cloud-bound projects** — `bin/sync` copies a skill into the target
-  project's `.claude/skills/<name>/` as real files. You review the diff and
-  commit it in that project. The container clones the project and finds the
-  skill already there.
+- **Local machines** — `claude plugin marketplace add sibson/agent-skills` and
+  one `claude plugin install`. Updates arrive by pulling the marketplace. A
+  project may declare the marketplace in `.claude/settings.json` so local
+  sessions offer it.
+- **Cloud environments** — the same two commands in the environment's setup
+  script, with `--scope user`. Project scope would write into the checkout's
+  settings file.
 
-The sync script never runs in a container and the container never fetches
-`agent-skills`. All of that happens on your machine, before a session starts.
-
-### What sync knows
-
-`bin/sync <project> <skill>` vendors a skill and writes an `.agent-skills.json`
-beside it naming the source and the canonical commit sha. The stamp is a
-sidecar rather than added frontmatter because an unrecognised frontmatter key
-risks failing skill validation, and a skill that fails to load is the silent
-absence this repo exists to remove.
-
-`bin/sync <project>` with no skill name reads those stamps and refreshes what
-it finds. The target repo's own vendored files record what it pulls, so there
-is no separate per-project skill list to drift.
-
-A stamp that cannot be parsed is reported rather than skipped quietly: read as
-"not ours", the skill would drop out of every later refresh and never be
-mentioned again.
-
-`.targets` in `agent-skills` lists the local checkouts that vendor anything —
-`~/src/vncdotool` to start, others as they take a skill. It exists only so the
-sync can find them; which skills each takes still comes from the stamp in the
-vendored copy.
-
-It is gitignored. The repo is public, the sync only ever runs from a local
-clone, and which projects sit where on a laptop is not part of the package.
-
-### Propagation
-
-A skill edit lands in `agent-skills` through a PR, reviewed and merged on
-GitHub as normal. Propagation happens after that merge, from your machine,
-using your existing `gh` credentials. No CI in `agent-skills` fails because a
-downstream repo is behind — that repo's build status describes that repo. No
-cross-repo token exists.
-
-The trigger is a `.githooks/post-merge` hook. GitHub performs the merge, but
-the `git pull` that brings main to your machine fires `post-merge` — so the
-sync runs the moment your machine sees the merge, with no rule anyone has to
-remember. `CLAUDE.md` stated the history rule by name and five violations
-shipped anyway; remembered enforcement is the class of failure that produced
-this problem.
-
-Git does not clone hooks. `git config core.hooksPath .githooks` is the one
-manual step, once per clone of `agent-skills`, and an unset `hooksPath` is a
-silent no-op — so `bin/sync` checks it and says so when it is missing.
-
-Each stale target gets a branch, a commit, and
-`gh pr merge --auto --squash --delete-branch`. What `--auto` waits on is
-whatever that repo's branch protection requires, which on a repo requiring
-nothing is nothing — the PR merges on creation, unreviewed. That is accepted
-rather than worked around: the review that matters already happened in
-`agent-skills`, and the downstream PR is there for the audit trail and for
-whatever gate the target repo does impose.
-
-The sweep runs unattended, from a hook, against checkouts holding work that has
-nothing to do with skills, so it refuses any target whose state it does not
-fully understand rather than working around it: a dirty working tree, a
-propagate branch carrying commits `origin/<default>` does not have, or an
-unreadable `origin/HEAD`. Each refusal names the path, says nothing was
-changed, and leaves the other targets to run; `--propagate` exits non-zero if
-any target was refused or failed. Nothing is stashed, reset, or guessed on the
-maintainer's behalf. The ref the checkout started on is restored on every exit
-path, or, if that restoring checkout itself fails, the failure is printed
-naming the branch the target is left on.
+Nothing is copied into a project, so a skill edit lands here and every
+installation picks it up on its next marketplace update.
 
 ## Rule changes
 
@@ -161,7 +96,7 @@ the quick reference, and the red flags.
 `rfb.py` restating `decoders/__init__.py`, are not a gap in the rule. They are
 the distribution failure: the session had `CLAUDE.md`'s wording, which reaches
 only "the language, the library's documentation, the RFB specs and the code
-itself." Vendoring the skill fixes these without new text.
+itself." Installing the skill fixes these without new text.
 
 ### Citing by identifier — a real gap
 
@@ -188,36 +123,9 @@ Mode B as a trigger: sweep the diff you are about to commit, not the branch you
 are about to open a PR on. Whatever prepares a PR keeps a final pass for
 anything that arrived by rebase.
 
-## vncdotool `CLAUDE.md`
-
-Trim to what is specific to the repo: the `loggingproxy.py` example, the
-`rfb.py` vendored exclusion, the `CHANGELOG.rst` entry format, the topical test
-file convention. The general policy comes from the vendored skill.
-
-Keeping a second copy of the general rules is how the two drifted apart —
-`CLAUDE.md`'s version was written independently and is weaker on exactly the
-point that cost 18 comments.
-
 ## Not doing
 
-- **Auto-PRs from `agent-skills` CI into target repos.** Needs a PAT or a
+- **Copying skills into projects.** Replaced by the setup script; a committed
+  copy drifts and needs a sweep to refresh.
+- **Auto-PRs from `agent-skills` CI into consuming repos.** Needs a PAT or a
   GitHub App with standing write access to every consuming repo.
-  `GITHUB_TOKEN` is scoped to its own repository; shared ownership grants
-  nothing. Revisit if propagation ever has to work with the laptop off.
-- **Scheduled pull-based checks in each consuming repo.** Too slow while a
-  skill is under active iteration, and it puts a workflow in every repo.
-- **Vendoring into all ~30 projects.** Marketplace covers local work. Vendor
-  where a cloud session runs: vncdotool now, redbeat when it needs it.
-
-## Steps
-
-1. Create `sibson/agent-skills`; move `writing-code-comments` in as
-   `skills/writing-code-comments/`.
-2. Add `.claude-plugin/marketplace.json`, `bin/sync`, `targets.txt`, and
-   `.githooks/post-merge`; set `core.hooksPath`.
-3. Install locally: `claude plugin marketplace add sibson/agent-skills`, then
-   install the plugin.
-4. Apply the two rule changes to the skill.
-5. `bin/sync ~/src/vncdotool writing-code-comments`; commit and push.
-6. Trim vncdotool's `CLAUDE.md` comment section to the repo-specific parts.
-7. Verify in a cloud session on `sibson/vncdotool` that the skill is listed.
