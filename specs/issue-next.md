@@ -81,8 +81,11 @@ A mood replaces the phase's row:
 | mood      | U   | I   | C   | B | P | filter                      |
 |-----------|-----|-----|-----|---|---|-----------------------------|
 | `quick`   | 1   | 1   | 2   | 3 | 2 | uncertainty ≤ 2             |
-| `deep`    | 1   | 2   | 0   | 2 | 0 | uncertainty ≥ 3             |
 | `unblock` | 1   | 1   | 0.5 | 3 | 5 | none                        |
+
+There is no mood for deep work. The maintainer takes on hard problems when
+they feel like it, whatever a list says, so the skill's job is surfacing
+quick wins.
 
 `recent` weights impact over urgency because there is time for big bets;
 `due` and `overdue` push urgency and certainty so a release can be cut.
@@ -156,7 +159,8 @@ dropped.
   LLM backfill, but it fits a different formula from the one the skill ranks
   with. Rejected.
 - **Three lanes** (blockers, quick wins, big bets): the mood argument covers
-  it without turning one list into three.
+  blockers and quick wins without turning one list into three, and big bets
+  need no list.
 
 ## Left to the builder
 

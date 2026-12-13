@@ -29,9 +29,9 @@ which weight looks wrong.
 
 ## Invocation
 
-- `/issue-next [quick|deep|unblock] [N]`: rank and show the top N (default 5).
-  `quick` favours items we are sure we can solve, `deep` hard ones worth the
-  time, `unblock` open PRs waiting on review.
+- `/issue-next [quick|unblock] [N]`: rank and show the top N (default 5).
+  `quick` shows only items we are sure we can solve, `unblock` favours open
+  PRs waiting on review.
 - `/issue-next calibrate`: rebuild past picks and fit the weights. See below.
 
 ## Procedure
@@ -106,7 +106,7 @@ scratchpad and `store.py --repo OWNER/NAME import scores.json`. Then
 
 ```
 rank.py --repo OWNER/NAME --updated updated.json --last-release YYYY-MM-DD \
-  --blockers N,N --open-prs N,N --untriaged N [--mood quick|deep|unblock] \
+  --blockers N,N --open-prs N,N --untriaged N [--mood quick|unblock] \
   [--limit N] [--due-months M --overdue-months M] [--dry-run]
 ```
 

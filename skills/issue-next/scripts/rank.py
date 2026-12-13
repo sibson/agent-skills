@@ -19,10 +19,9 @@ DEFAULT_WEIGHTS = {
     "due": _row(1.5, 1, 1, 5, 2),
     "overdue": _row(2, 1, 1.5, 8, 2, "blocker_or_certain"),
     "quick": _row(1, 1, 2, 3, 2, "certain"),
-    "deep": _row(1, 2, 0, 2, 0, "uncertain"),
     "unblock": _row(1, 1, 0.5, 3, 5),
 }
-MOODS = ("quick", "deep", "unblock")
+MOODS = ("quick", "unblock")
 
 
 def add_months(d: date, months: int) -> date:
@@ -68,8 +67,6 @@ def passes(entry: dict, filter: str | None, blocker: bool) -> bool:
     c = entry["uncertainty"]
     if filter == "certain":
         return c <= 2
-    if filter == "uncertain":
-        return c >= 3
     if filter == "blocker_or_certain":
         return blocker or c <= 2
     return True

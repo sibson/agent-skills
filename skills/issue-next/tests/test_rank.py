@@ -41,15 +41,17 @@ class WeightsTest(unittest.TestCase):
             "due": (1.5, 1, 1, 5, 2, None),
             "overdue": (2, 1, 1.5, 8, 2, "blocker_or_certain"),
             "quick": (1, 1, 2, 3, 2, "certain"),
-            "deep": (1, 2, 0, 2, 0, "uncertain"),
             "unblock": (1, 1, 0.5, 3, 5, None),
         }
         got = {k: tuple(r[x] for x in ("U", "I", "C", "B", "P", "filter"))
                for k, r in rank.DEFAULT_WEIGHTS.items()}
         self.assertEqual(got, expected)
 
+    def test_moods_are_quick_and_unblock(self):
+        self.assertEqual(rank.MOODS, ("quick", "unblock"))
+
     def test_mood_overrides_phase(self):
-        self.assertEqual(rank.weights_for("overdue", "deep", None), rank.DEFAULT_WEIGHTS["deep"])
+        self.assertEqual(rank.weights_for("overdue", "quick", None), rank.DEFAULT_WEIGHTS["quick"])
 
     def test_fitted_scales_rows(self):
         fitted = {"U": 3, "I": 1, "C": 1, "B": 5, "P": 2}
@@ -67,8 +69,6 @@ class ScoreTest(unittest.TestCase):
         items = {"1": item(3, 3, 3), "2": item(3, 3, 2), "3": item(1, 1, 5)}
         quick = rank.rank(items, rank.DEFAULT_WEIGHTS["quick"], set(), set(), {})
         self.assertEqual([r["number"] for r in quick], ["2"])
-        deep = rank.rank(items, rank.DEFAULT_WEIGHTS["deep"], set(), set(), {})
-        self.assertEqual(sorted(r["number"] for r in deep), ["1", "3"])
         overdue = rank.rank(items, rank.DEFAULT_WEIGHTS["overdue"], {"3"}, set(), {})
         self.assertEqual(sorted(r["number"] for r in overdue), ["2", "3"])
 
