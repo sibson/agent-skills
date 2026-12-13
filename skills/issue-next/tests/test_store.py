@@ -127,5 +127,52 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(json.loads(printed), ["9"])
 
 
+    def test_update_holds_lock_across_load_and_save(self):
+        import fcntl
+        with store.update(self.path) as data:
+            data["items"]["7"] = {"urgency": 1}
+            with open(store.lock_path(self.path), "a") as other:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.assertEqual(store.load(self.path)["items"]["7"], {"urgency": 1})
+        with open(store.lock_path(self.path), "a") as other:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_update_does_not_save_on_error(self):
+        with self.assertRaises(RuntimeError):
+            with store.update(self.path) as data:
+                data["items"]["7"] = {}
+                raise RuntimeError
+        self.assertFalse(self.path.exists())
+
+
+class FingerprintsCliTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_fingerprints_from_graphql_pages(self):
+        page = {"data": {"repository": {
+            "issues": {"nodes": [
+                {"number": 7, "updatedAt": "2026-12-01T00:00:00Z", "comments": {"nodes": [{"id": "c7"}]},
+                 "closedByPullRequestsReferences": {"nodes": [{"number": 20, "state": "OPEN"}]}},
+                {"number": 8, "updatedAt": "2026-12-02T00:00:00Z", "comments": {"nodes": []},
+                 "closedByPullRequestsReferences": {"nodes": []}}]},
+            "pullRequests": {"nodes": [
+                {"number": 20, "updatedAt": "2026-12-03T00:00:00Z", "comments": {"nodes": []}}]}}}}
+        src = self.root / "gather.json"
+        src.write_text(json.dumps([page]))
+        store.main(["--repo", "a/b", "--root", str(self.root), "fingerprints", str(src),
+                    "--only", "7,20", "--out", str(self.root)])
+        fps = json.loads((self.root / "fingerprints.json").read_text())
+        updated = json.loads((self.root / "updated.json").read_text())
+        self.assertEqual(set(fps), {"7", "20"})
+        self.assertEqual(fps["7"], store.fingerprint("2026-12-01T00:00:00Z", "c7", "20:OPEN"))
+        self.assertEqual(updated, {"7": "2026-12-01T00:00:00Z", "20": "2026-12-03T00:00:00Z"})
+
+
 if __name__ == "__main__":
     unittest.main()

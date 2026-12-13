@@ -41,9 +41,14 @@ Reactions and duplicate reports are evidence for impact. Comment count is not.
 ## Backfill
 
 When scoring a past state (`as_of` is set), read only the issue body and the
-comments dated on or before `as_of`. Labels, linked PRs and comments added
-later are hindsight and must not move the score. Fetch the comments with
-dates and drop the later ones before reading:
+comments posted before the entry's `before` timestamp, the moment of the pick.
+Labels, linked PRs and later comments are hindsight and must not move the
+score. Fetch the comments with timestamps and drop the later ones before
+reading:
 
     gh issue view N --repo OWNER/NAME --json body,comments \
-      --jq '{body, comments: [.comments[] | select(.createdAt[:10] <= "AS_OF") | .body]}'
+      --jq '{body, comments: [.comments[] | select(.createdAt < "BEFORE") | .body]}'
+
+GitHub returns the body as last edited, so a body rewritten after the pick
+leaks hindsight that this filter cannot remove. Score what the body says, and
+say in the reason when it reads as written after the fact.

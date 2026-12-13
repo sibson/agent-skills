@@ -56,24 +56,39 @@ blockers until they add it.
 **2. Gather, read-only.**
 
 ```
-gh api graphql -f query='{repository(owner:"OWNER",name:"NAME"){
-  issues(states:OPEN,first:100){nodes{number title updatedAt milestone{title}
-    labels(first:20){nodes{name}} comments(last:1){nodes{id body author{login}}}
+gh api graphql -f query='query($cursor:String){repository(owner:"OWNER",name:"NAME"){
+  issues(states:OPEN,first:100,after:$cursor){pageInfo{hasNextPage endCursor}
+    nodes{number title updatedAt milestone{title}
+    labels(first:20){nodes{name}} comments(last:1){nodes{id body author{login} createdAt}}
     closedByPullRequestsReferences(first:5,includeClosedPrs:false){nodes{number state}}}}
-  pullRequests(states:OPEN,first:50){nodes{number title updatedAt isDraft
+  pullRequests(states:OPEN,first:100){nodes{number title updatedAt isDraft
     comments(last:1){nodes{id}} closingIssuesReferences(first:5){nodes{number}}}}}}'
-git tag --sort=-creatordate | head -1    # and its date: git log -1 --format=%cs <tag>
+git describe --tags --abbrev=0
+git log -1 --format=%cs <that tag>
 ```
 
-Page past 100. Keep only triaged issues, by issue-triage's definition of
-"not yet triaged" in its Invocation section; untriaged ones are not ranked.
-An open PR that closes a kept issue marks that issue `open_pr`; a non-draft
-PR with no linked issue is an item of its own. Blockers are the kept items
-that match the release definition.
+Save each page's raw JSON, in order, as a list in `gather.json` in the
+scratchpad; while `hasNextPage`, run again with `-f cursor=<endCursor>`. If
+`git describe` finds no tag, leave `--last-release` off in step 4.
 
-Write, to the scratchpad: `fingerprints.json` mapping each item number to
-`store.fingerprint(updatedAt, newest comment id, linked PR state)` (call it
-via `python3 -c`), and `updated.json` mapping number to `updatedAt`.
+Sort the open issues into three sets:
+
+- **Untriaged**, by issue-triage's definition of "not yet triaged" in its
+  Invocation section. Not ranked; count them for `--untriaged`.
+- **Quiet**: the issues issue-triage's overdue report would list (both rules
+  in its "The overdue report" section). Not ranked; issue-triage owns them.
+- **Kept**: every other open issue.
+
+Every non-draft PR that closes no kept issue is an item of its own. The
+ranked items are the kept issues plus those PRs. `--open-prs` lists those
+PRs and every kept issue a non-draft open PR closes. Blockers are the ranked
+items that match the release definition.
+
+```
+store.py --repo OWNER/NAME fingerprints gather.json --only <ranked numbers> --out <scratchpad>
+```
+
+writes `fingerprints.json` and `updated.json` into that folder.
 
 **3. Score what changed.**
 
@@ -85,24 +100,26 @@ Score each against `references/rubric.md`: read the issue and its thread,
 and use triage's labels and run reports as evidence. Write
 `[{number, urgency, impact, uncertainty, reason, fingerprint}]` to the
 scratchpad and `store.py --repo OWNER/NAME import scores.json`. Then
-`store.py --repo OWNER/NAME prune <every kept number>`.
+`store.py --repo OWNER/NAME prune <every ranked number>`.
 
 **4. Rank.**
 
 ```
 rank.py --repo OWNER/NAME --updated updated.json --last-release YYYY-MM-DD \
-  --blockers N,N --open-prs N,N [--mood quick|deep|unblock] [--limit N] \
-  [--due-months M --overdue-months M]
+  --blockers N,N --open-prs N,N --untriaged N [--mood quick|deep|unblock] \
+  [--limit N] [--due-months M --overdue-months M] [--dry-run]
 ```
+
+`--dry-run` prints the report without logging it; use it when the user is
+only looking, not choosing.
 
 Show its output as it is: the phase line, the weights, and the table with
 each weight's term, so a wrong weight is visible. Add each row's title and,
 for the first three, one line on the first step a session would take.
 
-**5. Point at quiet needs-info.** Count the issues issue-triage's overdue
-report would list (its "The overdue report" section). Do not rank them or
-recommend closes; end with one line: `N needs-info issues have gone quiet:
-run /issue-triage for close recommendations.` Omit it when N is 0.
+**5. Point at quiet issues.** Do not recommend closes for the quiet set;
+end with one line: `N issues have gone quiet: run /issue-triage for close
+recommendations.` Omit it when N is 0.
 
 **6. Start sessions.** Offer each row as a session, with a brief built from
 the issue, its score reason and the first step. When the user starts one,
@@ -119,7 +136,7 @@ actually picked. Weights are the user's taste, shared across repos, in
    since 2026-09-01 and lists the issue states still to score. Report the
    count of picks and of states before scoring anything.
 2. Score each `to_score` entry under the rubric's Backfill rule: only what
-   was written on or before `as_of`. Over 50 states, propose splitting them
+   was written before the entry's `before` timestamp. Over 50 states, propose splitting them
    across subagents and wait for the user's OK first, with the agent count.
    Import with `as_of` set on each score.
 3. `fit_weights.py` and show its output. It writes `weights.json` only if the
@@ -135,5 +152,5 @@ weights: U=1.5 I=1 C=1 B=5 P=2
 ...
 
 <first steps for rows 1-3>
-<needs-info line>
+<quiet-issues line>
 ```

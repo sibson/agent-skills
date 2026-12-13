@@ -108,8 +108,17 @@ class CliTest(unittest.TestCase):
                        "--updated", str(self.updated), "--today", "2026-12-13", *extra])
         return out.getvalue()
 
-    def test_short_list_message(self):
-        self.assertIn("run /issue-triage", self.run_cli("--last-release", "2026-10-01"))
+    def test_short_list_message_when_untriaged(self):
+        self.assertIn("run /issue-triage", self.run_cli("--last-release", "2026-10-01", "--untriaged", "3"))
+
+    def test_short_list_without_untriaged_does_not_blame_triage(self):
+        out = self.run_cli("--last-release", "2026-01-01")
+        self.assertNotIn("/issue-triage", out)
+        self.assertIn("filtered out by", out)
+
+    def test_dry_run_does_not_save(self):
+        self.run_cli("--last-release", "2026-10-01", "--dry-run")
+        self.assertEqual(store.load(self.path)["log"], [])
 
     def test_no_tag_message(self):
         self.assertIn("no release tag found", self.run_cli())

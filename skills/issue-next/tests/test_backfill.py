@@ -76,6 +76,7 @@ class WorklistTest(unittest.TestCase):
         entry = next(k for k in wl["to_score"] if k["key"] == "14@2025-02-01")
         self.assertEqual(entry["number"], 14)
         self.assertEqual(entry["as_of"], "2025-02-01")
+        self.assertEqual(entry["before"], "2026-10-01T00:00:00Z")
 
 
 if __name__ == "__main__":

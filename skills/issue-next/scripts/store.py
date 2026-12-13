@@ -1,9 +1,11 @@
 import argparse
+import fcntl
 import hashlib
 import json
 import os
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 DEFAULT_ROOT = Path.home() / ".claude" / "issue-next"
@@ -49,6 +51,22 @@ def save(path: Path, data: dict) -> None:
         raise
 
 
+def lock_path(path: Path) -> Path:
+    path = Path(path)
+    return path.with_name(path.name + ".lock")
+
+
+@contextmanager
+def update(path: Path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path(path), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        data = load(path)
+        yield data
+        save(path, data)
+
+
 def fingerprint(updated_at: str, newest_comment_id: str | None, pr_state: str | None) -> str:
     raw = "\0".join([updated_at or "", newest_comment_id or "", pr_state or ""])
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
@@ -92,6 +110,25 @@ def record_pick(store: dict, number: str) -> None:
     latest["picked"] = str(number)
 
 
+def gathered(pages: list[dict]) -> dict[str, tuple[str, str]]:
+    out = {}
+    for page in pages:
+        repo = page["data"]["repository"]
+        for node in repo.get("issues", {}).get("nodes", []):
+            comments = node["comments"]["nodes"]
+            prs = node.get("closedByPullRequestsReferences", {}).get("nodes", [])
+            pr_state = ",".join(f"{p['number']}:{p['state']}" for p in sorted(prs, key=lambda p: p["number"]))
+            out[str(node["number"])] = (node["updatedAt"],
+                                        fingerprint(node["updatedAt"], comments[-1]["id"] if comments else None,
+                                                    pr_state or None))
+        for node in repo.get("pullRequests", {}).get("nodes", []):
+            comments = node["comments"]["nodes"]
+            out[str(node["number"])] = (node["updatedAt"],
+                                        fingerprint(node["updatedAt"], comments[-1]["id"] if comments else None,
+                                                    "PR"))
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="store.py")
     p.add_argument("--repo", required=True)
@@ -101,21 +138,35 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("import").add_argument("file", type=Path)
     sub.add_parser("prune").add_argument("numbers", nargs="*")
     sub.add_parser("pick").add_argument("number")
+    fp = sub.add_parser("fingerprints")
+    fp.add_argument("file", type=Path)
+    fp.add_argument("--only", required=True)
+    fp.add_argument("--out", type=Path, required=True)
     args = p.parse_args(argv)
 
     path = store_path(args.repo, args.root)
     try:
-        data = load(path)
-        if args.cmd == "stale":
-            sys.stdout.write(json.dumps(needs_scoring(data, json.loads(args.file.read_text()))) + "\n")
+        if args.cmd == "fingerprints":
+            raw = json.loads(args.file.read_text())
+            items = gathered(raw if isinstance(raw, list) else [raw])
+            keep = {n.strip().lstrip("#") for n in args.only.split(",") if n.strip()}
+            missing = keep - set(items)
+            if missing:
+                raise StoreError(f"not in {args.file}: {', '.join(sorted(missing, key=int))}")
+            args.out.mkdir(parents=True, exist_ok=True)
+            (args.out / "fingerprints.json").write_text(json.dumps({n: items[n][1] for n in keep}))
+            (args.out / "updated.json").write_text(json.dumps({n: items[n][0] for n in keep}))
             return 0
-        if args.cmd == "import":
-            import_scores(data, json.loads(args.file.read_text()))
-        elif args.cmd == "prune":
-            prune(data, set(args.numbers))
-        elif args.cmd == "pick":
-            record_pick(data, args.number)
-        save(path, data)
+        if args.cmd == "stale":
+            sys.stdout.write(json.dumps(needs_scoring(load(path), json.loads(args.file.read_text()))) + "\n")
+            return 0
+        with update(path) as data:
+            if args.cmd == "import":
+                import_scores(data, json.loads(args.file.read_text()))
+            elif args.cmd == "prune":
+                prune(data, set(args.numbers))
+            elif args.cmd == "pick":
+                record_pick(data, args.number)
     except StoreError as e:
         sys.stderr.write(f"store.py: {e}\n")
         return 1

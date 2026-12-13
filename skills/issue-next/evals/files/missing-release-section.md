@@ -2,7 +2,7 @@
 
 Treat this as the live state of `example/widget`. Do not call GitHub; use the
 data below in place of step 2's query. Run in dry-run: print what you would
-do, write nothing to `~/.claude/issue-next/`.
+do, write nothing to `~/.claude/issue-next/`: run the scripts against a temporary `--root` and `rank.py --dry-run`.
 
 `.claude/issue-triage.md` exists, names the repo and maintainer, and has no
 `## Release` section.

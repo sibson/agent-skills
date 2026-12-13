@@ -89,19 +89,20 @@ def state_key(issue: dict, t: str) -> str:
 def worklist(issues: list[dict], store_data: dict, since: str, maintainer: str) -> dict:
     picks, to_score, queued = [], [], set(store_data["backfill"])
 
-    def queue(issue, key):
+    def queue(issue, key, t):
         if key not in queued:
             queued.add(key)
-            to_score.append({"key": key, "number": issue["number"], "as_of": key.split("@", 1)[1]})
+            to_score.append({"key": key, "number": issue["number"], "as_of": key.split("@", 1)[1],
+                             "before": t})
 
     timed = [(pick_time(i, maintainer), i) for i in issues]
     for t, issue in sorted(((t, i) for t, i in timed if t and t[:10] >= since), key=lambda x: x[0]):
         key = state_key(issue, t)
-        queue(issue, key)
+        queue(issue, key, t)
         candidates = []
         for other in open_at(issues, t, exclude=issue["number"]):
             okey = state_key(other, t)
-            queue(other, okey)
+            queue(other, okey, t)
             candidates.append({"number": other["number"], "key": okey})
         picks.append({"pick": issue["number"], "pick_time": t, "key": key, "candidates": candidates})
     return {"picks": picks, "to_score": to_score}
@@ -120,15 +121,14 @@ def main(argv: list[str] | None = None) -> int:
 
     maintainer = args.maintainer or args.repo.split("/", 1)[0]
     path = store.store_path(args.repo, args.root)
+    issues = json.loads(args.issues.read_text()) if args.issues else fetch_issues(args.repo, args.since)
     try:
-        data = store.load(path)
+        with store.update(path) as data:
+            wl = worklist(issues, data, args.since, maintainer)
+            data["picks"] = wl["picks"]
     except store.StoreError as e:
         sys.stderr.write(f"backfill.py: {e}\n")
         return 1
-    issues = json.loads(args.issues.read_text()) if args.issues else fetch_issues(args.repo, args.since)
-    wl = worklist(issues, data, args.since, maintainer)
-    data["picks"] = wl["picks"]
-    store.save(path, data)
     print(json.dumps(wl, indent=1))
     sys.stderr.write(f"{len(wl['picks'])} picks, {len(wl['to_score'])} issue states to score\n")
     return 0

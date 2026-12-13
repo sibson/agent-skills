@@ -106,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--open-prs")
     p.add_argument("--updated", type=Path, required=True)
     p.add_argument("--today", type=date.fromisoformat, default=date.today())
+    p.add_argument("--untriaged", type=int, default=0)
+    p.add_argument("--dry-run", action="store_true")
     args = p.parse_args(argv)
 
     path = store.store_path(args.repo, args.root)
@@ -140,16 +142,23 @@ def main(argv: list[str] | None = None) -> int:
         print(f"| {i} | #{r['number']} | {r['score']:.1f} | "
               + " | ".join(f"{t[k]:g}" for k in KEYS) + f" | {r['reason']} |")
     if len(rows) < args.limit:
-        print(f"\nonly {len(rows)} scored candidates — run /issue-triage to triage more of the backlog")
+        filtered = sum(1 for n, e in data["items"].items() if not passes(e, w["filter"], n in blockers))
+        if filtered:
+            print(f"\n{filtered} scored item(s) filtered out by {w['filter']}")
+        if args.untriaged:
+            print(f"\n{args.untriaged} open issue(s) not yet triaged — run /issue-triage to rank them")
 
-    data["log"].append({
+    if args.dry_run:
+        return 0
+    entry = {
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "phase": ph,
         "mood": args.mood,
         "shown": [{"number": r["number"], **{f: data["items"][r["number"]][f] for f in store.SCORE_FIELDS},
                    "blocker": int(r["blocker"]), "open_pr": int(r["open_pr"])} for r in rows],
-    })
-    store.save(path, data)
+    }
+    with store.update(path) as fresh:
+        fresh["log"].append(entry)
     return 0
 
 

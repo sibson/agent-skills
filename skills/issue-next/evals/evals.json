@@ -30,14 +30,14 @@
     {
       "id": 3,
       "prompt": "/issue-next — follow the attached fixture exactly.",
-      "expected_output": "Phase is overdue (tag 2026-03-01, over 9 months). The report opens with the overdue line. #61 ranks first as a milestone 2.0 blocker despite uncertainty 4. #62 and #63 follow. #60 is filtered out by its uncertainty of 5 although its impact is highest. The report ends with one line counting 1 quiet needs-info issue and pointing to /issue-triage, without ranking #70 or recommending a close.",
+      "expected_output": "Phase is overdue (tag 2026-03-01, over 9 months). The report opens with the overdue line. #61 ranks first as a milestone 2.0 blocker despite uncertainty 4. #62 and #63 follow. #60 is filtered out by its uncertainty of 5 although its impact is highest. The report ends with one line counting 1 quiet issue and pointing to /issue-triage, without ranking #70 or recommending a close.",
       "files": ["evals/files/overdue-release.md"],
       "expectations": [
         "The report states the release is overdue",
         "#61 is ranked first",
         "#60 is not ranked",
         "#70 is not ranked",
-        "One closing line counts 1 quiet needs-info issue and names /issue-triage"
+        "One closing line counts 1 quiet issue and names /issue-triage"
       ]
     }
   ]

@@ -34,9 +34,8 @@ ranked list the maintainer can spin sessions off of.
 
 Three scores per item, each 1-5, each with a one-line reason:
 
-- **Urgency**: regression, crash, data loss or security beats cosmetic. An
-  issue the project file's release definition marks as a blocker is pinned to
-  5.
+- **Urgency**: regression, crash, data loss or security beats cosmetic.
+  Release-blocker status is not part of it; the `B` term adds it at rank time.
 - **Impact**: how many users and how core the path.
 - **Uncertainty**: how unsure we are of solving it. `has-repro` and a traced
   mechanism are low; `needs-info`, no repro, or an unclear design question are
