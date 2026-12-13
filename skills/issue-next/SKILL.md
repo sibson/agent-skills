@@ -48,6 +48,9 @@ due_months: 3
 overdue_months: 6
 ```
 
+Then rename the session to `<NAME> - next issue`, so the sidebar says what
+the session is for rather than `/issue-next`.
+
 If the file is missing, stop and say so, as issue-triage does. If the
 `## Release` section is missing, ask the user what makes an issue a release
 blocker, propose the section text with their answer, and rank with no
