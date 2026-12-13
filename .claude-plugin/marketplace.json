@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "agent-skills",
+  "name": "sibson-skills",
   "description": "Marc Sibson's authoring and review skills, shared across projects",
   "owner": {
     "name": "Marc Sibson",

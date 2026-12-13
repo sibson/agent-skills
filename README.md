@@ -31,7 +31,7 @@ They are not part of the plugin and `bin/sync` does not vendor them.
 ## Install locally
 
     claude plugin marketplace add sibson/agent-skills
-    claude plugin install agent-skills@agent-skills
+    claude plugin install agent-skills@sibson-skills
 
 ## Vendor into a project
 
