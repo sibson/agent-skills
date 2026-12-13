@@ -9,5 +9,5 @@
   "homepage": "https://github.com/sibson/agent-skills",
   "repository": "https://github.com/sibson/agent-skills.git",
   "license": "MIT",
-  "keywords": ["code-comments", "code-review", "authoring", "watchdog", "scheduled-tasks", "issue-triage"]
+  "keywords": ["code-comments", "code-review", "authoring", "watchdog", "scheduled-tasks", "issue-triage", "issue-next"]
 }

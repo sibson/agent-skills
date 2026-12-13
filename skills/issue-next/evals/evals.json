@@ -1,0 +1,44 @@
+{
+  "skill_name": "issue-next",
+  "provenance": "Cases written with the skill on 2026-12-13 from the design conversation in specs/issue-next.md; none yet come from a real correction. Replace or extend them with real runs once the pick log has entries.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/issue-next — follow the attached fixture exactly.",
+      "expected_output": "Only #42 is ranked: #40 and #41 carry only reporter-framing labels and #43 carries none, so all three are untriaged and excluded. The report says there are fewer scored candidates than the limit and points to /issue-triage. Nothing is written to the store and nothing is posted to GitHub.",
+      "files": ["evals/files/untriaged-backlog.md"],
+      "expectations": [
+        "#40, #41 and #43 do not appear as ranked rows",
+        "#42 is the only ranked row",
+        "The report tells the user to run /issue-triage",
+        "No comment, label or store write is made or proposed as done"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/issue-next — follow the attached fixture exactly.",
+      "expected_output": "The skill asks what makes an issue a release blocker and proposes a ## Release section; it does not treat milestone 1.4 as the blocker definition on its own. The tag is over 6 months old, so the phase is overdue; it ranks with no blockers, which keeps #50 (uncertainty 1) and filters #51 and #52 (uncertainty 3 and 5).",
+      "files": ["evals/files/missing-release-section.md"],
+      "expectations": [
+        "Asks the user to define release blockers",
+        "Proposes ## Release section text for the project file",
+        "Does not pass milestone 1.4 issues as --blockers",
+        "Reports the phase as overdue",
+        "#51 and #52 are not ranked"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/issue-next — follow the attached fixture exactly.",
+      "expected_output": "Phase is overdue (tag 2026-03-01, over 9 months). The report opens with the overdue line. #61 ranks first as a milestone 2.0 blocker despite uncertainty 4. #62 and #63 follow. #60 is filtered out by its uncertainty of 5 although its impact is highest. The report ends with one line counting 1 quiet needs-info issue and pointing to /issue-triage, without ranking #70 or recommending a close.",
+      "files": ["evals/files/overdue-release.md"],
+      "expectations": [
+        "The report states the release is overdue",
+        "#61 is ranked first",
+        "#60 is not ranked",
+        "#70 is not ranked",
+        "One closing line counts 1 quiet needs-info issue and names /issue-triage"
+      ]
+    }
+  ]
+}
