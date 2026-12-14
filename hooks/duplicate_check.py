@@ -11,10 +11,10 @@ TIMEOUT = 50
 MAX_REPORTED = 5
 
 
-def repo_root(path):
+def repo_root(directory):
     try:
         out = subprocess.run(
-            ["git", "-C", str(path.parent), "rev-parse", "--show-toplevel"],
+            ["git", "-C", str(directory), "rev-parse", "--show-toplevel"],
             capture_output=True, text=True, timeout=10,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -37,8 +37,8 @@ def run_jscpd(root):
         try:
             done = subprocess.run(
                 ["npx", "-y", JSCPD, "--no-tips", "--no-colors", "--changed", "--similarity",
-                 "--baseline", str(baseline), "-r", "json", "-o", out, "-s", "."],
-                cwd=root, capture_output=True, text=True, timeout=TIMEOUT,
+                 "--baseline", str(baseline), "-r", "json", "-o", out, "-s", str(root)],
+                cwd=baseline.parent, capture_output=True, text=True, timeout=TIMEOUT,
             )
         except (OSError, subprocess.TimeoutExpired):
             return None
@@ -83,8 +83,9 @@ def main(stdin=sys.stdin, stdout=sys.stdout):
     file_path = (event.get("tool_input") or {}).get("file_path")
     if not file_path:
         return 0
-    path = Path(event.get("cwd") or ".", file_path).resolve()
-    root = repo_root(path)
+    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".").resolve()
+    path = (project / file_path).resolve()
+    root = repo_root(project)
     if root is None or not path.is_relative_to(root):
         return 0
     report = run_jscpd(root)

@@ -28,11 +28,25 @@ which would leave an untracked file in every repository. The hook keeps it in
 `$XDG_CACHE_HOME/sibson-skills/jscpd/<hash of repo path>.json` instead
 (`~/.cache` when unset). jscpd rebuilds it whenever `HEAD` moves.
 
+## Trust
+
+The hook scans only the git repository holding the session's project
+(`CLAUDE_PROJECT_DIR`, else the event's `cwd`). It ignores edits to files in
+any other repository. jscpd runs git, and a repository's own config can make
+git execute commands (`core.fsmonitor`). Claude Code already runs git in the
+project, so scanning the project adds no exposure. jscpd strips
+`GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS` from the git it spawns, so the
+hook cannot switch those settings off.
+
+`npx` runs from the baseline's cache directory, not the repository. A
+repository's `.npmrc` therefore cannot redirect the jscpd download, and its
+`.jscpd.json` is not read.
+
 ## Failure is silent
 
 The hook prints nothing and exits 0 when any of these holds:
 
-- the file is outside a git repository;
+- the project is not a git repository, or the file is outside it;
 - `npx` is missing or cannot fetch jscpd;
 - jscpd fails or runs past 50 seconds.
 

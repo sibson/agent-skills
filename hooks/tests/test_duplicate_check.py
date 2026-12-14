@@ -26,6 +26,13 @@ def {name}(items, scale):
 """
 
 
+def setUpModule():
+    env = mock.patch.dict(os.environ)
+    env.start()
+    unittest.addModuleCleanup(env.stop)
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
+
+
 def side(name, start, end):
     return {"name": name, "start": start, "end": end}
 
@@ -74,6 +81,15 @@ class MainTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(self.run_main({"cwd": tmp, "tool_input": {"file_path": "x.py"}}), "")
 
+    def test_another_repository_is_never_scanned(self):
+        with tempfile.TemporaryDirectory() as project, tempfile.TemporaryDirectory() as other, \
+                mock.patch.object(duplicate_check, "run_jscpd") as scan:
+            for repo in (project, other):
+                subprocess.run(["git", "init", "-q", repo], check=True)
+            event = {"cwd": project, "tool_input": {"file_path": str(Path(other, "x.py"))}}
+            self.assertEqual(self.run_main(event), "")
+            scan.assert_not_called()
+
     def test_silent_when_jscpd_unavailable(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}):
             root = Path(tmp).resolve()
@@ -119,6 +135,10 @@ class EndToEndTest(unittest.TestCase):
 
     def test_original_code_is_silent(self):
         self.assertEqual(self.edit("new.py", "def greet(name):\n    return f'hello {name}'\n"), "")
+
+    def test_repo_jscpd_config_is_ignored(self):
+        (self.root / ".jscpd.json").write_text(json.dumps({"minTokens": 5000}))
+        self.assertIn("matches old.py:", self.edit("new.py", BODY.format(name="tally")))
 
 
 if __name__ == "__main__":
