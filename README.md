@@ -16,6 +16,13 @@ Agent Plugins 1.0 standardises the package, not how it arrives — distribution
 is explicitly out of its scope. See `specs/distribution.md` for why each
 alternative is closed off.
 
+## Hooks
+
+`hooks/hooks.json` ships one Claude Code hook with the plugin: after every
+file edit, a jscpd check that tells the agent when the edit copied code
+already in the repository. It needs `npx` and stays silent without it. See
+`specs/duplicate-code-hook.md`.
+
 ## Ideas
 
 `ideas/<name>.md` holds patterns too large or too one-off to be a skill: a
