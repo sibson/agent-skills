@@ -30,8 +30,11 @@ issue, the branch-and-PR sequence below is off, and the last section governs.
    move to when fixed.
 3. Confirm the single-test command reports the expected failure and the lint
    command is clean.
-4. Open a PR: `test: reproduce #NNN — <symptom>`. The body must say where the
-   test should move to at fix time, so the fixer doesn't need this skill.
+4. Open a **draft** PR: `test: reproduce #NNN — <symptom>`. The body must say
+   where the test should move to at fix time, so the fixer doesn't need this
+   skill. It stays a draft while it carries only the failing test: the fix,
+   when it comes, lands on this same branch and PR, which is what takes it out
+   of draft.
 5. Comment on the issue.
 
 Labels: `bug`, `confirmed`, `has-repro`.
@@ -170,25 +173,28 @@ Below that bar, or when the fix involves a design choice the maintainer should
 make, say what you traced and stop.
 
 At that bar, **suggest — don't ship unasked**. Add one paragraph to the outcome
-A comment: the fix shape, the precedent line it follows, and that a fix PR is
-available on request. The triage PR stays a repro-only PR.
+A comment: the fix shape, the precedent line it follows, and that the fix can
+land on the draft repro PR on request. Until then the PR stays a draft
+carrying only the test.
 
-When the maintainer asks for the fix (or the invocation says to build it):
+When the maintainer asks for the fix (or the invocation says to build it), it
+goes on the repro PR's own branch, `claude/triage-issue-NNN` — never a second
+branch and PR, which would leave the repro PR to be closed unmerged. One PR
+per issue: the draft is the bug, its commits after are the fix.
 
-1. Branch `claude/fix-issue-NNN` off the default branch — a fresh branch, not
-   more commits on the triage branch, so the repro PR keeps standing on its
-   own for the maintainer to compare against.
+1. Check out the triage branch and bring it up to date with the default
+   branch.
 2. Apply the fix, and land the regression test **in its permanent home** in
    final form: moved to the topical file, `expectedFailure` marker dropped,
-   renamed for the behaviour it checks. This performs the migration the
-   triage artifact's docstring prescribes.
+   renamed for the behaviour it checks, and the triage file deleted. This
+   performs the migration the triage artifact's docstring prescribes, so the
+   PR's net diff carries no `test_issue_NNN` file.
 3. Add the changelog entry, in the form and under the heading the project file
    gives.
 4. Re-run everything: unit suite, lint, and the end-to-end repro if one
-   exists. Quote before/after in the PR body.
-5. The fix PR body notes it supersedes the repro PR — which should be closed
-   unmerged when the fix lands, since its `expectedFailure` test would report
-   an unexpected success on a fixed tree. Recommend; the maintainer closes.
+   exists.
+5. Push, retitle the PR for the fix, rewrite its body for the fix (quoting the
+   before/after runs), and mark it ready for review.
 
 ## Repro evidence beyond the unit test
 
@@ -200,9 +206,9 @@ trigger is something no runnable harness produces.
 
 Where the evidence goes is a hard rule:
 
-- **The repro PR contains exactly one file: the `expectedFailure` test.**
-  The PR is designed to be merged, so anything committed on it eventually
-  lands on main — debugging scripts, logs and screenshots included, forever.
+- **The draft repro PR contains exactly one file: the `expectedFailure` test.**
+  The PR becomes the fix PR, so anything committed on it eventually lands on
+  main — debugging scripts, logs and screenshots included, forever.
   Nothing evidentiary is committed, on any branch.
 - **Everything else goes in the issue thread, as text.** The repro script
   and full logs belong in the triage comment inside `<details>` folds — a

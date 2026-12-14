@@ -283,8 +283,9 @@ posting: a template is a shape for a comment worth posting, not a reason to
 post one. When the investigation has proven the mechanism *and* the fix is
 small with an in-codebase precedent, suggest the fix in the comment — one
 paragraph, with the precedent cited by `file:line` — per "When the trace hands
-you the fix" in the decision table; build the fix PR only when the maintainer
-asks. Repro evidence beyond the test follows the rules in the same file: the
+you the fix" in the decision table; build the fix only when the maintainer
+asks, and then on the draft repro PR's own branch, never as a second PR.
+Repro evidence beyond the test follows the rules in the same file: the draft
 repro PR carries the test and nothing else, scripts and logs go in the issue
 comment as folded text, and screenshots are described in verifiable terms
 rather than committed or embedded — nothing evidentiary is ever committed to a
