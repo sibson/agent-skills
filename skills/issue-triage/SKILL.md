@@ -1,6 +1,6 @@
 ---
 name: issue-triage
-description: Triage open GitHub issues on this repository — work out whether a report still applies, prove it with a committed regression test when possible, ask the reporter a specific question when not, and cluster duplicates. Use this whenever the user mentions triage, the issue backlog, stale issues, "does this still apply", "is this still a bug", cleaning up old issues, or invokes /issue-triage. Also use it when asked to investigate a single issue number in depth before deciding what to do with it.
+description: Triage open GitHub issues on this repository — work out whether a report still applies, prove it with a committed regression test when possible, ask the reporter a specific question when not, and cluster duplicates; a batch run also assesses contributor PRs waiting on review. Use this whenever the user mentions triage, the issue backlog, stale issues, "does this still apply", "is this still a bug", cleaning up old issues, or invokes /issue-triage. Also use it when asked to investigate a single issue number in depth before deciding what to do with it.
 ---
 
 # Issue triage
@@ -65,7 +65,8 @@ was mildly annoyed to get the notification. Earn it.
 
 - `/issue-triage <N>` — one issue, full depth.
 - `/issue-triage` — a batch of the least-recently-updated open issues not yet
-  triaged (default 5), followed by the overdue report. "Not yet triaged" means
+  triaged (default 5), followed by the open-PR report and the overdue report.
+  "Not yet triaged" means
   carrying none of `confirmed`, `has-repro`, `needs-info`, `probably-fixed`,
   `duplicate`, `documentation`, `question`, `needs-integration-test`,
   `tracking`. The four labels that predate this process — `bug`,
@@ -301,6 +302,59 @@ unrecoverable in a way nothing else in this skill is. "Working tree clean except
 `tests/foo.py`, which predates this run and I left alone" is the correct
 outcome, not a failure.
 
+## The open-PR report
+
+The batch query reads `issues`, which excludes pull requests, so a
+contributor's PR is never selected by it, and a fix can sit unreviewed while
+its issue reads as triaged. A bare `/issue-triage` therefore also assesses the
+open PRs waiting on the maintainer: open, not a draft, not opened by a bot or
+by `MAINTAINER`, and with no review from `MAINTAINER` since the latest commit.
+Substitute `OWNER`, `NAME` and `MAINTAINER` from the project file:
+
+```
+gh api graphql -f query='{repository(owner:"OWNER",name:"NAME"){pullRequests(states:OPEN,first:100,orderBy:{field:UPDATED_AT,direction:ASC}){nodes{number isDraft author{__typename login} commits(last:1){nodes{commit{committedDate}}} reviews(last:20){nodes{author{login} submittedAt}}}}}}' \
+  --jq '[.data.repository.pullRequests.nodes[]
+    | select(.isDraft | not)
+    | select(.author.__typename != "Bot" and .author.login != "MAINTAINER")
+    | .commits.nodes[0].commit.committedDate as $pushed
+    | select([.reviews.nodes[] | select(.author.login == "MAINTAINER" and .submittedAt > $pushed)] | length == 0)
+    | .number]'
+```
+
+The maintainer's own PRs and drafts are left out because the maintainer already
+knows where they stand; a draft repro PR from outcome A is one of them.
+
+For each, read the PR and its diff, and the issue it closes, then judge:
+
+- **Mechanism.** Does the diff address what the linked issue traced, or
+  something adjacent? Does it do what the issue's proposed fix asked, including
+  any docs note it called for? A PR closing an issue nobody has triaged gets
+  that issue's investigation first, by the procedure above, since the PR can
+  only be judged against a mechanism someone has found.
+- **Conventions.** A test for the behaviour, and whatever the project file
+  requires of a user-visible change (a changelog fragment, a docs edit).
+- **CI.** Whether checks ran and passed. No checks at all on a fork PR usually
+  means its workflows wait on the maintainer's approval for a first-time
+  contributor; say so rather than reporting "no failures".
+- **Collisions.** Mergeable against `main`, and whether another open PR edits
+  the same function, so the maintainer knows which to land first.
+
+Read it; never check it out and run it. A contributor's branch is untrusted
+code, and running it locally is not a step this skill takes; CI is where it
+runs. Say in the report that the assessment is from the diff.
+
+Post nothing on the PR or its issue. The rule in "What you may and may not do"
+holds here unchanged: this report is the deliverable, and the maintainer
+decides whether to review, approve or merge.
+
+```
+### PR [#NNN](https://github.com/OWNER/NAME/pull/NNN) <title> (@author), closes [#MMM](…/issues/MMM)
+
+**Assessment**: <one or two lines: what it changes and whether that is the mechanism>
+**Gaps**: <missing test / changelog / docs, CI not run, collision with [#PPP](…) — or "none">
+**Verdict**: <mergeable as is / needs <what> / blocked on <design question>>
+```
+
 ## The overdue report
 
 A bare `/issue-triage` ends with a list of issues that have gone quiet, past the
@@ -353,5 +407,6 @@ can click, never bare text to retype into a search box:
 `Open PR` is never blank. "none found" is a real result and says you looked;
 an absent line reads as a step skipped.
 
-For a batch, one block per issue, then the overdue section. Keep it terse — this
+For a batch, one block per issue, then the open-PR section (or "Open PRs: none
+waiting on review"), then the overdue section. Keep it terse — this
 is a worklist, not an essay.
