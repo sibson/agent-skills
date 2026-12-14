@@ -20,7 +20,7 @@ alternative is closed off.
 
 `hooks/hooks.json` ships one Claude Code hook with the plugin: after every
 file edit, a jscpd check that tells the agent when the edit copied code
-already in the repository. It needs `npx` and stays silent without it. See
+already in the repository. It needs `npx` and warns when it cannot run. See
 `specs/duplicate-code-hook.md`.
 
 ## Ideas

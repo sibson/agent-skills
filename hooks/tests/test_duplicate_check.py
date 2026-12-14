@@ -1,7 +1,6 @@
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,15 +70,25 @@ class MessageTest(unittest.TestCase):
 class MainTest(unittest.TestCase):
     def run_main(self, event):
         out = io.StringIO()
-        self.assertEqual(duplicate_check.main(io.StringIO(json.dumps(event)), out), 0)
+        stdin = io.StringIO(event if isinstance(event, str) else json.dumps(event))
+        self.assertEqual(duplicate_check.main(stdin, out), 0)
         return out.getvalue()
 
-    def test_silent_without_file_path(self):
-        self.assertEqual(self.run_main({"tool_input": {}}), "")
+    def assertFailure(self, output, reason):
+        result = json.loads(output)
+        self.assertIn("did not run", result["systemMessage"])
+        self.assertIn(reason, result["systemMessage"])
+        self.assertIn(reason, result["hookSpecificOutput"]["additionalContext"])
 
-    def test_silent_outside_a_repo(self):
+    def test_unreadable_event_is_reported(self):
+        self.assertFailure(self.run_main("not json"), "JSONDecodeError")
+
+    def test_event_without_file_path_is_reported(self):
+        self.assertFailure(self.run_main({"cwd": "/", "tool_input": {}}), "KeyError")
+
+    def test_project_outside_a_repo_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(self.run_main({"cwd": tmp, "tool_input": {"file_path": "x.py"}}), "")
+            self.assertFailure(self.run_main({"cwd": tmp, "tool_input": {"file_path": "x.py"}}), "git rev-parse exited")
 
     def test_another_repository_is_never_scanned(self):
         with tempfile.TemporaryDirectory() as project, tempfile.TemporaryDirectory() as other, \
@@ -90,15 +99,29 @@ class MainTest(unittest.TestCase):
             self.assertEqual(self.run_main(event), "")
             scan.assert_not_called()
 
-    def test_silent_when_jscpd_unavailable(self):
+    def run_with_jscpd(self, **run):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}):
             root = Path(tmp).resolve()
             with mock.patch.object(duplicate_check, "repo_root", return_value=root), \
-                    mock.patch("subprocess.run", side_effect=FileNotFoundError):
-                self.assertEqual(self.run_main({"cwd": tmp, "tool_input": {"file_path": "x.py"}}), "")
+                    mock.patch("subprocess.run", **run):
+                return self.run_main({"cwd": tmp, "tool_input": {"file_path": "x.py"}})
+
+    def test_missing_npx_is_reported(self):
+        self.assertFailure(self.run_with_jscpd(side_effect=FileNotFoundError), "npx is not installed")
+
+    def test_jscpd_timeout_is_reported(self):
+        timeout = subprocess.TimeoutExpired("npx", 50)
+        self.assertFailure(self.run_with_jscpd(side_effect=timeout), "jscpd ran past 50s")
+
+    def test_jscpd_error_is_reported_with_its_output(self):
+        done = subprocess.CompletedProcess([], 1, stdout="", stderr="npm ERR! 404 jscpd\n")
+        self.assertFailure(self.run_with_jscpd(return_value=done), "jscpd exited 1: npm ERR! 404 jscpd")
+
+    def test_missing_report_is_reported(self):
+        done = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+        self.assertFailure(self.run_with_jscpd(return_value=done), "jscpd wrote no report")
 
 
-@unittest.skipUnless(shutil.which("npx"), "needs npx to fetch jscpd")
 class EndToEndTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

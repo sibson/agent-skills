@@ -11,17 +11,26 @@ TIMEOUT = 50
 MAX_REPORTED = 5
 
 
-def repo_root(directory):
+class CheckFailed(Exception):
+    pass
+
+
+def run(cmd, what, timeout, **kwargs):
     try:
-        out = subprocess.run(
-            ["git", "-C", str(directory), "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=10,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if out.returncode != 0:
-        return None
-    return Path(out.stdout.strip()).resolve()
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kwargs)
+    except FileNotFoundError:
+        raise CheckFailed(f"{cmd[0]} is not installed")
+    except subprocess.TimeoutExpired:
+        raise CheckFailed(f"{what} ran past {timeout}s")
+    if done.returncode != 0:
+        detail = (done.stderr or done.stdout).strip().splitlines()[-3:]
+        raise CheckFailed(f"{what} exited {done.returncode}: {' / '.join(detail) or 'no output'}")
+    return done
+
+
+def repo_root(directory):
+    done = run(["git", "-C", str(directory), "rev-parse", "--show-toplevel"], "git rev-parse", 10)
+    return Path(done.stdout.strip()).resolve()
 
 
 def baseline_path(root):
@@ -34,24 +43,19 @@ def run_jscpd(root):
     baseline = baseline_path(root)
     baseline.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as out:
-        try:
-            done = subprocess.run(
-                ["npx", "-y", JSCPD, "--no-tips", "--no-colors", "--changed", "--similarity",
-                 "--baseline", str(baseline), "-r", "json", "-o", out, "-s", str(root)],
-                cwd=baseline.parent, capture_output=True, text=True, timeout=TIMEOUT,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            return None
+        run(["npx", "-y", JSCPD, "--no-tips", "--no-colors", "--changed", "--similarity",
+             "--baseline", str(baseline), "-r", "json", "-o", out, "-s", str(root)],
+            "jscpd", TIMEOUT, cwd=baseline.parent)
         report = Path(out) / "jscpd-report.json"
-        if done.returncode != 0 or not report.exists():
-            return None
+        if not report.exists():
+            raise CheckFailed("jscpd wrote no report")
         return json.loads(report.read_text())
 
 
 def clones_for(report, rel):
     found = []
-    for dup in report.get("duplicates", []):
-        if not dup.get("isNew"):
+    for dup in report["duplicates"]:
+        if not dup["isNew"]:
             continue
         a, b = dup["firstFile"], dup["secondFile"]
         if b["name"] == rel and a["name"] != rel:
@@ -75,26 +79,35 @@ def message(clones):
     return "\n".join(lines)
 
 
-def main(stdin=sys.stdin, stdout=sys.stdout):
-    try:
-        event = json.load(stdin)
-    except ValueError:
-        return 0
-    file_path = (event.get("tool_input") or {}).get("file_path")
-    if not file_path:
-        return 0
-    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".").resolve()
+def context(text):
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+
+
+def failure(reason):
+    text = f"Duplicate-code check did not run for this edit: {reason}"
+    return {"systemMessage": text, **context(text + ". Tell the user; the edit itself went through.")}
+
+
+def check(event):
+    file_path = event["tool_input"]["file_path"]
+    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or event["cwd"]).resolve()
     path = (project / file_path).resolve()
     root = repo_root(project)
-    if root is None or not path.is_relative_to(root):
-        return 0
-    report = run_jscpd(root)
-    if report is None:
-        return 0
-    clones = clones_for(report, path.relative_to(root).as_posix())
-    if not clones:
-        return 0
-    json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": message(clones)}}, stdout)
+    if not path.is_relative_to(root):
+        return None
+    clones = clones_for(run_jscpd(root), path.relative_to(root).as_posix())
+    return context(message(clones)) if clones else None
+
+
+def main(stdin=sys.stdin, stdout=sys.stdout):
+    try:
+        result = check(json.load(stdin))
+    except CheckFailed as e:
+        result = failure(str(e))
+    except Exception as e:
+        result = failure(f"{type(e).__name__}: {e}")
+    if result:
+        json.dump(result, stdout)
     return 0
 
 

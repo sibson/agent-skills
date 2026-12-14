@@ -42,15 +42,22 @@ hook cannot switch those settings off.
 repository's `.npmrc` therefore cannot redirect the jscpd download, and its
 `.jscpd.json` is not read.
 
-## Failure is silent
+## Failure is loud
 
-The hook prints nothing and exits 0 when any of these holds:
+If the check cannot run, the hook tells both the user (`systemMessage`) and
+the agent (`additionalContext`) why. A guardrail that is down but looks
+quiet is mistaken for one that found nothing. Failures it reports:
 
-- the project is not a git repository, or the file is outside it;
-- `npx` is missing or cannot fetch jscpd;
-- jscpd fails or runs past 50 seconds.
+- an event it cannot read, or one without `tool_input.file_path` or `cwd`;
+- a project that is not a git repository, or a missing `git`;
+- a missing `npx`, a failed jscpd fetch or run (with the last lines of its
+  output), a run past 50 seconds, or no report;
+- anything unexpected, by exception type and message.
 
-A guardrail that cannot run says nothing, rather than interrupting the edit.
+The edit itself always stands; the hook exits 0 and never blocks.
+
+The hook stays quiet in two cases only: the check ran and found no new clone,
+or the edited file lies outside the project's repository (see Trust).
 
 ## Cost
 
