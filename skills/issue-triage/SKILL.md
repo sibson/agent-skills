@@ -326,14 +326,29 @@ close would be based on. Recommend; don't close. The maintainer decides.
 End every run with this, whether dry-run or not:
 
 ```
-## Triage: #NNN <title>
+## Triage: [#NNN](https://github.com/OWNER/NAME/issues/NNN) <title>
 
 **Outcome**: <A-G> — <one line>
 **Evidence**: <commit / file:line / test result — the actual thing>
-**Open PR**: <#NNN — one line on whether it addresses this, or "none found">
+**Open PR**: <[#NNN](…/pull/NNN) — one line on whether it addresses this, or "none found">
 **Labels**: <applied or proposed>
-**Actions taken**: <comment posted, PR #NNN opened, "none — nothing new for the reporter", or "none (dry-run)">
+**Actions taken**: <[comment](comment URL) posted, PR [#NNN](…/pull/NNN) opened, "none — nothing new for the reporter", or "none (dry-run)">
 ```
+
+The report is a worklist, so every reference in it is a link the maintainer
+can click, never bare text to retype into a search box:
+
+- An issue, PR or comment is a markdown link to its full GitHub URL — the
+  heading's number, every `#NNN` in the body, and the comment URL `gh`
+  printed when it was posted. A bare `#NNN` resolves nowhere outside GitHub.
+- A code location is a markdown link whose text is `file:line` and whose
+  target is the path from the repo root plus `:line`, as
+  `[command.py:669](vncdotool/command.py:669)`, so it opens in the editor.
+  Cite lines as they stand in the checkout you are in; when you read them off
+  another ref (`git show origin/main:…`), link the GitHub blob at that commit
+  instead, `https://github.com/OWNER/NAME/blob/<sha>/<path>#L<line>`, since
+  the local file may differ.
+- A commit is a link to `https://github.com/OWNER/NAME/commit/<sha>`.
 
 `Open PR` is never blank. "none found" is a real result and says you looked;
 an absent line reads as a step skipped.
