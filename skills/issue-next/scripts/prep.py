@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -187,12 +188,20 @@ def last_release() -> tuple[str, str] | None:
     return tag, day
 
 
+def fenced(text: str) -> str:
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}text\n{text}\n{fence}"
+
+
 def thread_text(repo: str, number: str, kind: str) -> str:
     view = json.loads(gh(kind, "view", number, "--repo", repo, "--json", "title,body,labels,comments"))
-    parts = [f"## #{number} {view['title']}", "labels: " + ", ".join(lbl["name"] for lbl in view["labels"]),
-             "", (view["body"] or "")[:3000]]
+    parts = [f"## #{number}", "title: " + json.dumps(view["title"]),
+             "labels: " + ", ".join(lbl["name"] for lbl in view["labels"]),
+             "", "body:", fenced((view["body"] or "")[:3000])]
     for c in view["comments"][-3:]:
-        parts += ["", f"--- {c['author']['login']} {c['createdAt'][:10]}", c["body"][:2000]]
+        parts += ["", f"comment by {json.dumps(c['author']['login'])} on {c['createdAt'][:10]}:",
+                  fenced(c["body"][:2000])]
     return "\n".join(parts)
 
 
