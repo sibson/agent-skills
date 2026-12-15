@@ -51,11 +51,43 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(self.path.read_text(), before)
         self.assertEqual(sorted(p.name for p in self.root.iterdir()), [self.path.name])
 
-    def test_fingerprint_changes_with_each_part(self):
-        base = store.fingerprint("2026-12-01T00:00:00Z", "c1", None)
-        self.assertNotEqual(base, store.fingerprint("2026-12-02T00:00:00Z", "c1", None))
-        self.assertNotEqual(base, store.fingerprint("2026-12-01T00:00:00Z", "c2", None))
-        self.assertNotEqual(base, store.fingerprint("2026-12-01T00:00:00Z", "c1", "OPEN"))
+    def issue(self, **over):
+        node = {"number": 7, "updatedAt": "2026-12-01T00:00:00Z", "lastEditedAt": None, "milestone": None,
+                "labels": {"nodes": [{"name": "bug"}, {"name": "confirmed"}]},
+                "comments": {"nodes": [{"id": "c1"}]},
+                "closedByPullRequestsReferences": {"nodes": []}}
+        node.update(over)
+        return node
+
+    def test_issue_fingerprint_changes_with_what_scoring_reads(self):
+        base = store.issue_fingerprint(self.issue())
+        for over in ({"labels": {"nodes": [{"name": "bug"}]}},
+                     {"milestone": {"title": "2.1"}},
+                     {"lastEditedAt": "2026-12-02T00:00:00Z"},
+                     {"comments": {"nodes": [{"id": "c1"}, {"id": "c2"}]}},
+                     {"closedByPullRequestsReferences": {"nodes": [{"number": 20, "state": "OPEN"}]}}):
+            self.assertNotEqual(base, store.issue_fingerprint(self.issue(**over)), over)
+
+    def test_issue_fingerprint_ignores_updated_at_and_label_order(self):
+        base = store.issue_fingerprint(self.issue())
+        self.assertEqual(base, store.issue_fingerprint(self.issue(updatedAt="2026-12-09T00:00:00Z")))
+        self.assertEqual(base, store.issue_fingerprint(
+            self.issue(labels={"nodes": [{"name": "confirmed"}, {"name": "bug"}]})))
+
+    def test_pr_fingerprint_changes_with_push_checks_and_review(self):
+        def pr(**over):
+            node = {"headRefOid": "a", "lastEditedAt": None, "comments": {"nodes": []},
+                    "reviews": {"nodes": []},
+                    "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "PENDING"}}}]}}
+            node.update(over)
+            return node
+        base = store.pr_fingerprint(pr())
+        self.assertEqual(base, store.pr_fingerprint(pr(updatedAt="later")))
+        for over in ({"headRefOid": "b"},
+                     {"commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]}},
+                     {"reviews": {"nodes": [{"id": "r1"}]}},
+                     {"comments": {"nodes": [{"id": "c1"}]}}):
+            self.assertNotEqual(base, store.pr_fingerprint(pr(**over)), over)
 
     def test_needs_scoring_new_and_changed(self):
         data = store.load(self.path)
@@ -158,9 +190,10 @@ class FingerprintsCliTest(unittest.TestCase):
         page = {"data": {"repository": {
             "issues": {"nodes": [
                 {"number": 7, "updatedAt": "2026-12-01T00:00:00Z", "comments": {"nodes": [{"id": "c7"}]},
+                 "labels": {"nodes": []},
                  "closedByPullRequestsReferences": {"nodes": [{"number": 20, "state": "OPEN"}]}},
                 {"number": 8, "updatedAt": "2026-12-02T00:00:00Z", "comments": {"nodes": []},
-                 "closedByPullRequestsReferences": {"nodes": []}}]},
+                 "labels": {"nodes": []}, "closedByPullRequestsReferences": {"nodes": []}}]},
             "pullRequests": {"nodes": [
                 {"number": 20, "updatedAt": "2026-12-03T00:00:00Z", "comments": {"nodes": []}}]}}}}
         src = self.root / "gather.json"
@@ -170,7 +203,7 @@ class FingerprintsCliTest(unittest.TestCase):
         fps = json.loads((self.root / "fingerprints.json").read_text())
         updated = json.loads((self.root / "updated.json").read_text())
         self.assertEqual(set(fps), {"7", "20"})
-        self.assertEqual(fps["7"], store.fingerprint("2026-12-01T00:00:00Z", "c7", "20:OPEN"))
+        self.assertEqual(fps["7"], store.fingerprint("", None, None, "c7", "20:OPEN"))
         self.assertEqual(updated, {"7": "2026-12-01T00:00:00Z", "20": "2026-12-03T00:00:00Z"})
 
 

@@ -67,9 +67,29 @@ def update(path: Path):
         save(path, data)
 
 
-def fingerprint(updated_at: str, newest_comment_id: str | None, pr_state: str | None) -> str:
-    raw = "\0".join([updated_at or "", newest_comment_id or "", pr_state or ""])
+def fingerprint(*parts: str | None) -> str:
+    raw = "\0".join(p or "" for p in parts)
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+def _last_id(node: dict, key: str) -> str | None:
+    nodes = (node.get(key) or {}).get("nodes") or []
+    return nodes[-1]["id"] if nodes else None
+
+
+def issue_fingerprint(node: dict) -> str:
+    labels = ",".join(sorted(lbl["name"] for lbl in node["labels"]["nodes"]))
+    prs = (node.get("closedByPullRequestsReferences") or {}).get("nodes") or []
+    pr_state = ",".join(f"{p['number']}:{p['state']}" for p in sorted(prs, key=lambda p: p["number"]))
+    return fingerprint(labels, (node.get("milestone") or {}).get("title"), node.get("lastEditedAt"),
+                       _last_id(node, "comments"), pr_state)
+
+
+def pr_fingerprint(node: dict) -> str:
+    commits = (node.get("commits") or {}).get("nodes") or []
+    rollup = commits[-1]["commit"].get("statusCheckRollup") if commits else None
+    return fingerprint("PR", node.get("headRefOid"), (rollup or {}).get("state"), node.get("lastEditedAt"),
+                       _last_id(node, "comments"), _last_id(node, "reviews"))
 
 
 def needs_scoring(store: dict, current: dict[str, str]) -> list[str]:
@@ -115,17 +135,9 @@ def gathered(pages: list[dict]) -> dict[str, tuple[str, str]]:
     for page in pages:
         repo = page["data"]["repository"]
         for node in repo.get("issues", {}).get("nodes", []):
-            comments = node["comments"]["nodes"]
-            prs = node.get("closedByPullRequestsReferences", {}).get("nodes", [])
-            pr_state = ",".join(f"{p['number']}:{p['state']}" for p in sorted(prs, key=lambda p: p["number"]))
-            out[str(node["number"])] = (node["updatedAt"],
-                                        fingerprint(node["updatedAt"], comments[-1]["id"] if comments else None,
-                                                    pr_state or None))
+            out[str(node["number"])] = (node["updatedAt"], issue_fingerprint(node))
         for node in repo.get("pullRequests", {}).get("nodes", []):
-            comments = node["comments"]["nodes"]
-            out[str(node["number"])] = (node["updatedAt"],
-                                        fingerprint(node["updatedAt"], comments[-1]["id"] if comments else None,
-                                                    "PR"))
+            out[str(node["number"])] = (node["updatedAt"], pr_fingerprint(node))
     return out
 
 

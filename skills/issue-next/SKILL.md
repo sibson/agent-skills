@@ -56,79 +56,43 @@ If the file is missing, stop and say so, as issue-triage does. If the
 blocker, propose the section text with their answer, and rank with no
 blockers until they add it.
 
-**2. Gather, read-only.**
+**2. Prepare, in one call.** From the repo checkout:
 
 ```
-gh api graphql -f query='query($cursor:String){repository(owner:"OWNER",name:"NAME"){
-  issues(states:OPEN,first:100,after:$cursor){pageInfo{hasNextPage endCursor}
-    nodes{number title updatedAt milestone{title}
-    labels(first:20){nodes{name}} comments(last:1){nodes{id body author{login} createdAt}}
-    closedByPullRequestsReferences(first:5,includeClosedPrs:false){nodes{number state}}}}
-  pullRequests(states:OPEN,first:100){nodes{number title updatedAt isDraft
-    comments(last:1){nodes{id}} closingIssuesReferences(first:5){nodes{number}}}}}}'
-git describe --tags --abbrev=0
-git log -1 --format=%cs <that tag>
+prep.py --repo OWNER/NAME --maintainer LOGIN --overdue-days D --out <scratchpad> \
+  [--blocker-label L] [--blocker-milestone M]
 ```
 
-Save each page's raw JSON, in order, as a list in `gather.json` in the
-scratchpad; while `hasNextPage`, run again with `-f cursor=<endCursor>`. If
-`git describe` finds no tag, leave `--last-release` off in step 4.
-
-Sort the open issues into three sets:
-
-- **Untriaged**, by issue-triage's definition of "not yet triaged" in its
-  Invocation section. Not ranked; count them for `--untriaged`.
-- **Quiet**: the issues issue-triage's overdue report would list (both rules
-  in its "The overdue report" section). Not ranked; issue-triage owns them.
-- **Kept**: every other open issue.
-
-Only Ready items are scored and ranked, by issue-triage's Definition of
-Ready (its "The goal" section). Check each kept issue and non-draft PR
-against it; for CI, `gh run list --commit <head sha> --status
-action_required` lists runs awaiting approval. An item that is not Ready
-gets no score and no row, only its count in the report's not-ready line.
+It gathers every open issue and PR, read-only, and sorts them by
+issue-triage's rules: untriaged (its Invocation section), quiet (its
+overdue report) and Ready (its Definition of Ready), with each issue an
+open PR closes taking that PR's state. It prunes the store to the ranked
+items and prints a JSON summary: the not-ready sets by whose move it is,
+the ranked items, blockers, `to_score`, `shown_before` (how often each
+ranked item was shown and picked in past runs), and the `rank` command line.
+`prep.py` encodes those rules; when issue-triage changes one, change
+`prep.py` with it.
 
 The ranked items are the Ready issues plus every Ready PR that closes no
-Ready issue. `--open-prs` lists those
-PRs and every kept issue a non-draft open PR closes. Blockers are the ranked
-items that match the release definition.
+Ready issue. Without a `## Release` section, pass no blocker flags.
 
-```
-store.py --repo OWNER/NAME fingerprints gather.json --only <ranked numbers> --out <scratchpad>
-```
+**3. Score what changed.** Only `to_score` needs scoring. Read
+`to_score.md` (each thread's body and newest comments) and score each
+against `references/rubric.md`, using triage's labels and run reports as
+evidence. Fill in `scores_template.json`, whose fingerprints are already
+set, and `store.py --repo OWNER/NAME import scores_template.json`.
 
-writes `fingerprints.json` and `updated.json` into that folder.
-
-**3. Score what changed.**
-
-```
-store.py --repo OWNER/NAME stale fingerprints.json     # numbers to score
-```
-
-Score each against `references/rubric.md`: read the issue and its thread,
-and use triage's labels and run reports as evidence. Write
-`[{number, urgency, impact, uncertainty, reason, fingerprint}]` to the
-scratchpad and `store.py --repo OWNER/NAME import scores.json`. Then
-`store.py --repo OWNER/NAME prune <every ranked number>`.
-
-**4. Rank.**
-
-```
-rank.py --repo OWNER/NAME --updated updated.json --last-release YYYY-MM-DD \
-  --blockers N,N --open-prs N,N --untriaged N [--mood quick|unblock] \
-  [--limit N] [--due-months M --overdue-months M] [--dry-run]
-```
-
-`--dry-run` prints the report without logging it; use it when the user is
-only looking, not choosing.
+**4. Rank.** Run the summary's `rank` command, adding `--mood`, `--limit`,
+`--due-months`/`--overdue-months` from the Release section, or `--dry-run`
+when the user is only looking, not choosing.
 
 Keep its order, but not its table: scores, weights and terms mean nothing
 to the reader. For each row give the number, title, why it matters in a
-phrase, and the next action. Before writing a row, search past session
-transcripts for its number (`#N`) and link any session that discussed it,
-saying what it decided, so the user is not offered work they already did.
-If a weight looks wrong, say so in one line; show the weights only on
-`calibrate` or when asked.
+phrase, and the next action. For a row in `shown_before`, search past
+session transcripts for `#N` and link any session that discussed it, saying
+what it decided, so the user is not offered work they already did; a row
+never shown before needs no search. If a weight looks wrong, say so in one
+line; show the weights only on `calibrate` or when asked.
 
 **5. Point at quiet issues.** Do not recommend closes for the quiet set;
 end with one line: `N issues have gone quiet: run /issue-triage for close
