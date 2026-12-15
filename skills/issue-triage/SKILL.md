@@ -371,7 +371,10 @@ and asks for:
   from the default branch, so a PR that changes dependencies runs against
   the old ones and the risk assessment says so. Quote the real output. A
   counterexample that was not run, because the assessment said not to or
-  the container cannot produce its trigger, is labelled "not run";
+  the container cannot produce its trigger, is labelled "not run". A project
+  file with no container recipe means nothing runs: every counterexample is
+  "not run", and the review says the recipe is missing rather than improvising
+  one;
 - whether the PR was built with AI, as likely, possible or unlikely, with
   the evidence: tool trailers or their conspicuous absence, the author's
   recent PR volume and spread across unrelated projects, time from issue to
