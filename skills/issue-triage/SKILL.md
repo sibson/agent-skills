@@ -354,8 +354,10 @@ decision rather than a checklist; where the harness has no separate sessions,
 run the review in a subagent. The brief gives the PR and the issue it closes,
 and asks for:
 
-- an approve or request-changes verdict, with findings as
-  `file:line — problem — fix`, most severe first;
+- an approve or request-changes verdict, with findings as counterexamples,
+  `file:line — input or state → wrong result with the PR applied`, most
+  severe first, and no fixes: proposing one is the maintainer's call to ask
+  for, and a fix shape in a review reads as the next step already chosen;
 - the approach judged against how the codebase already handles the same case
   (the path every other failure, message or option goes through), not only
   the lines the diff touches: a PR can be tidy and still fix the bug in the
