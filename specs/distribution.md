@@ -20,7 +20,7 @@ owner's review caught them, not the agent's judgement.
 
 Checked against the Claude Code docs, 2026-12-13, and by running it: a fresh
 cloud session whose environment setup script installed the plugin listed
-`agent-skills:issue-triage` and `agent-skills:writing-code-comments`.
+`sibson-skills:issue-triage` and `sibson-skills:writing-code-comments`.
 
 | Mechanism | Reaches a cloud session? |
 |---|---|
@@ -73,7 +73,7 @@ The repo root is an Agent Plugins 1.0 plugin: `plugin.json` at the root,
 skills under `skills/<name>/SKILL.md`, and `.claude-plugin/marketplace.json`
 making it installable.
 
-- **Local machines** — `claude plugin marketplace add sibson/agent-skills` and
+- **Local machines** — `claude plugin marketplace add sibson/sibson-skills` and
   one `claude plugin install`. Updates arrive by pulling the marketplace. A
   project may declare the marketplace in `.claude/settings.json` so local
   sessions offer it.
@@ -127,5 +127,5 @@ anything that arrived by rebase.
 
 - **Copying skills into projects.** Replaced by the setup script; a committed
   copy drifts and needs a sweep to refresh.
-- **Auto-PRs from `agent-skills` CI into consuming repos.** Needs a PAT or a
+- **Auto-PRs from `sibson-skills` CI into consuming repos.** Needs a PAT or a
   GitHub App with standing write access to every consuming repo.
