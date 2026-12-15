@@ -56,9 +56,10 @@ due_months: 3
 overdue_months: 6
 ```
 
-Rename the session to `<NAME> - next issue` from the summary's `repo`, in
-the same message as the next call, so the sidebar says what the session is
-for rather than `/issue-next`. When `release_section` is false, ask the user
+In the same message as `backlog.py`, load the session-rename tool with
+`ToolSearch` if it is deferred, so loading it costs no turn of its own. Then
+rename the session to `<NAME> - next issue` from the summary's `repo`, so
+the sidebar says what the session is for rather than `/issue-next`. When `release_section` is false, ask the user
 what makes an issue a release blocker and propose the section text with
 their answer; the ranking has no blockers until they add it.
 
@@ -87,10 +88,11 @@ ranking.
 
 **3. Report the ranking.** Keep its order, but not its table: scores, weights and terms mean nothing
 to the reader. For each row give the number, title, why it matters in a
-phrase, and the next action. For a row in `shown_before`, search past
-session transcripts for `#N` and link any session that discussed it, saying
-what it decided, so the user is not offered work they already did; a row
-never shown before needs no search. If a weight looks wrong, say so in one
+phrase, and the next action. For a row whose `shown_before` entry has
+`picked` above 0, search past session transcripts for `#N` and link the
+session that worked on it, saying what it decided, so the user is not
+offered work they already did. A row shown but never picked had no session
+started from it, so it needs no search. If a weight looks wrong, say so in one
 line; show the weights only on `calibrate` or when asked.
 
 **4. Point at quiet issues.** Do not recommend closes for the quiet set;
