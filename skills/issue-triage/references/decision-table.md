@@ -150,9 +150,13 @@ Label: `question`, or `documentation` when there's a real gap.
 ## G — Enhancement
 
 Not a defect. Summarise what it would take and what today's behaviour is, so the
-next reader doesn't restart from the title.
+next reader doesn't restart from the title. Propose `accepted` or `wontfix` in
+the run report, with the deciding fact; the maintainer decides. A maintainer
+comment already in the thread that welcomes the request ("Good idea") is that
+decision: apply `accepted` and cite it.
 
-Label: `enhancement`.
+Label: `enhancement`, plus `accepted` or `wontfix` on the maintainer's word.
+A `wontfix` gets a comment saying why and what to do instead.
 
 ## When the trace hands you the fix
 
