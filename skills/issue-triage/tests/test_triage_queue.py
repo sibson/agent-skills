@@ -55,12 +55,12 @@ class WaitingPrsTest(unittest.TestCase):
                       pr(3, rollup=GREEN, files=["z.py"]))
         self.assertEqual({p["number"]: p["shares_files_with"] for p in got}, {1: [2], 2: [1], 3: []})
 
-    def test_pr_within_two_days_of_a_maintainer_issue_is_a_fast_follow(self):
+    def test_pr_within_two_days_of_a_maintainer_issue_is_a_drive_by(self):
         got = waiting(pr(1, rollup=GREEN, opened="2026-12-01T06:00:00Z", closes=[issue(10)]),
                       pr(2, rollup=GREEN, opened="2026-12-05T00:00:00Z", closes=[issue(11)]),
                       pr(3, rollup=GREEN, opened="2026-12-01T06:00:00Z", closes=[issue(12, author="reporter")]),
                       pr(4, rollup=GREEN))
-        self.assertEqual({p["number"]: (p["on_maintainer_issue"], p["hours_after_issue"], p["fast_follow"])
+        self.assertEqual({p["number"]: (p["on_maintainer_issue"], p["hours_after_issue"], p["drive_by"])
                           for p in got},
                          {1: ([10], 6.0, True), 2: ([11], 96.0, False), 3: ([], 6.0, False), 4: ([], None, False)})
 

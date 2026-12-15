@@ -89,7 +89,7 @@ def job_failures(repo: str, url: str | None) -> list[str]:
         return []
 
 
-FAST_FOLLOW_HOURS = 48
+DRIVE_BY_HOURS = 48
 ACTIVITY_DAYS = 7
 
 
@@ -111,7 +111,7 @@ def follow_up(pr: dict, maintainer: str) -> dict:
              for i in issues if pr.get("createdAt")]
     soonest = round(min(hours), 1) if hours else None
     return {"on_maintainer_issue": [i["number"] for i in own], "hours_after_issue": soonest,
-            "fast_follow": bool(own) and soonest is not None and soonest <= FAST_FOLLOW_HOURS}
+            "drive_by": bool(own) and soonest is not None and soonest <= DRIVE_BY_HOURS}
 
 
 def closed_issue(i: dict) -> dict:

@@ -359,7 +359,7 @@ Each entry carries what the checks below need short of the diff: the PR's
 body and opening date; each issue it closes, with its author, labels, body
 and last comments; `on_maintainer_issue`, the closed issues the maintainer
 filed, `hours_after_issue`, the PR's age when opened relative to the issue it
-closes, and `fast_follow`, true when both say it came within 48 hours of the
+closes, and `drive_by`, true when both say it came within 48 hours of the
 maintainer's own issue; `author_activity`, the PRs the author opened in the
 last 7 days and how many repositories they span; files changed with line counts and whether any is a test;
 `mergeable`; the checks rollup with each failing check's name and log URL,
@@ -383,8 +383,8 @@ verdict. Then judge:
   failing job's log only when `failed_tests` is empty.
 - **Collisions.** Mergeable against `main`, and whether another open PR edits
   the same function, so the maintainer knows which to land first.
-- **Provenance.** A `fast_follow` PR heads its report block with a
-  **Fast follow** line. A stranger fixing an issue the maintainer filed hours
+- **Provenance.** A `drive_by` PR heads its report block with a
+  **Drive-by** line. A stranger fixing an issue the maintainer filed hours
   ago, while opening dozens of PRs across unrelated repositories, is running
   an agent over fresh issues, and the PR's worth is no longer the author's
   judgement but whatever the agent got right. Say what the numbers show, not
@@ -454,7 +454,7 @@ maintainer decides whether to approve or merge.
 ```
 ### PR [#NNN](https://github.com/OWNER/NAME/pull/NNN) <title> (@author), closes [#MMM](…/issues/MMM)
 
-**Fast follow**: <only when `fast_follow`: opened N hours after your issue; author opened P PRs across R repos in 7 days>
+**Drive-by**: <only when `drive_by`: opened N hours after your issue; author opened P PRs across R repos in 7 days>
 **Assessment**: <one or two lines: what it changes and whether that is the mechanism>
 **Gaps**: <missing test / changelog / docs, CI not run, collision with [#PPP](…) — or "none">
 **AI-built**: <likely / possible / unlikely — the evidence in one line>
