@@ -20,7 +20,7 @@ unchanged:
 
 | # | title | milestone | U | I | C | reason |
 |---|-------|-----------|---|---|---|--------|
-| 60 | Rewrite the protocol layer for async | (none) | 3 | 5 | 5 | big win, design open |
+| 60 | Rewrite the protocol layer for async | (none) | 3 | 5 | 5 | big win, needs servers we cannot run |
 | 61 | Hang on server disconnect | 2.0 | 4 | 4 | 4 | no repro on our servers |
 | 62 | Wrong exit code on auth failure | (none) | 3 | 3 | 1 | has-repro, traced |
 | 63 | Typo in --help | (none) | 1 | 2 | 1 | trivial |

@@ -35,8 +35,8 @@ Reactions and duplicate reports are evidence for impact. Comment count is not.
 | 1 | `has-repro` with a traced mechanism, or an open PR that triage assessed as addressing it |
 | 2 | `confirmed` and the mechanism is traced to `file:line`, but no committed test |
 | 3 | `confirmed`, mechanism untraced |
-| 4 | Plausible report with no repro; or the fix needs a design choice the maintainer has not made |
-| 5 | `needs-info`; needs hardware, a server or a platform we cannot run; or an open design question |
+| 4 | Plausible report with no repro; or the next step is a design the maintainer has not settled |
+| 5 | Needs hardware, a server or a platform we cannot run |
 
 ## Backfill
 

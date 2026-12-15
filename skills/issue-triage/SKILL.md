@@ -11,6 +11,30 @@ behind evidence, so the maintainer's decision is a one-line read rather than a
 fresh investigation. Where a test is possible, a test beats any amount of
 prose.
 
+## The goal: Definition of Ready
+
+Triage gets each item to Ready, or says whose move it is until it can be.
+An item is **Ready** when the next move is the maintainer's side's to work
+and a session could start on it now: write the fix, the test, the docs, or
+the design. An open design question does not hold an issue back: deciding
+the issue is valid is triage's job, and the design is the next piece of
+work, not part of triage.
+
+An item is not ready while it waits on someone else:
+
+- **The reporter**: a question asked and unanswered (`needs-info`, outcomes
+  C and D).
+- **A PR's author**: the newest comment or review is the maintainer's (Claude
+  comments post as the maintainer) with no push since, or its checks fail.
+- **The maintainer, for CI**: a first-time contributor's workflows await
+  approval, so the PR cannot be judged yet.
+
+By outcome: A, B, F with a real docs gap, and G are Ready; C and D wait on
+the reporter; D2 and E leave nothing open. An issue an open PR closes takes
+the PR's state. The maintainer's own PR is not an item: they know where it
+stands. `issue-next` ranks only Ready items, so an issue that leaves a run
+neither Ready nor waiting on a named person is a triage left unfinished.
+
 ## Read the project file first
 
 This skill is the process, shared across projects. What is particular to the

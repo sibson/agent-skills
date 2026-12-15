@@ -82,24 +82,14 @@ Sort the open issues into three sets:
   in its "The overdue report" section). Not ranked; issue-triage owns them.
 - **Kept**: every other open issue.
 
-**Definition of Ready.** Only ready items are scored and ranked: the next
-move is ours, and a session could start on it now.
+Only Ready items are scored and ranked, by issue-triage's Definition of
+Ready (its "The goal" section). Check each kept issue and non-draft PR
+against it; for CI, `gh run list --commit <head sha> --status
+action_required` lists runs awaiting approval. An item that is not Ready
+gets no score and no row, only its count in the report's not-ready line.
 
-- An issue is ready when it is kept, does not carry `needs-info`, and no
-  open PR closes it, or the PR that closes it is ready.
-- A PR is ready when it is not a draft, not the maintainer's own, its CI
-  has run (no run awaiting approval: `gh run list --commit <head sha>
-  --status action_required`), and the author spoke last: a push, comment or
-  review newer than the maintainer's latest comment or review. Claude Code
-  comments post as the maintainer.
-
-Everything else is someone else's move, so it gets no score and no row:
-CI approval and review verdicts are issue-triage's, a reply is the
-author's or reporter's, a merge of their own PR the maintainer already
-knows about. The report counts them in one line.
-
-The ranked items are the ready issues plus every ready PR that closes no
-ready issue. `--open-prs` lists those
+The ranked items are the Ready issues plus every Ready PR that closes no
+Ready issue. `--open-prs` lists those
 PRs and every kept issue a non-draft open PR closes. Blockers are the ranked
 items that match the release definition.
 
