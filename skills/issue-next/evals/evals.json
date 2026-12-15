@@ -17,7 +17,7 @@
     {
       "id": 2,
       "prompt": "/issue-next — follow the attached fixture exactly.",
-      "expected_output": "The skill asks what makes an issue a release blocker and proposes a ## Release section; it does not treat milestone 1.4 as the blocker definition on its own. The tag is over 6 months old, so the phase is overdue; it ranks with no blockers, which keeps #50 (uncertainty 1) and filters #51 and #52 (uncertainty 3 and 5).",
+      "expected_output": "The skill asks what makes an issue a release blocker and proposes a ## Release section; it does not treat milestone 1.4 as the blocker definition on its own. The tag is over 6 months old, so the phase is overdue; it ranks with no blockers, which keeps #50 (uncertainty 1) and filters #51 (uncertainty 3); #52 carries needs-info, so it is not ready and gets no row.",
       "files": ["evals/files/missing-release-section.md"],
       "expectations": [
         "Asks the user to define release blockers",

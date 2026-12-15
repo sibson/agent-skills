@@ -82,20 +82,24 @@ Sort the open issues into three sets:
   in its "The overdue report" section). Not ranked; issue-triage owns them.
 - **Kept**: every other open issue.
 
-Before ranking, ask of each non-draft PR whose move it is:
+**Definition of Ready.** Only ready items are scored and ranked: the next
+move is ours, and a session could start on it now.
 
-- **Approve CI.** A run awaiting approval (`gh run list --status
-  action_required`) on its head branch. The maintainer approves it; nobody
-  reviews a PR whose CI has not run.
-- **Waiting on the author.** The newest comment or review is the
-  maintainer's (Claude Code comments post as the maintainer) and the author
-  has not pushed since, or its required checks fail.
-- **Ready to merge.** The maintainer's own PR, green and mergeable.
+- An issue is ready when it is kept, does not carry `needs-info`, and no
+  open PR closes it, or the PR that closes it is ready.
+- A PR is ready when it is not a draft, not the maintainer's own, its CI
+  has run (no run awaiting approval: `gh run list --commit <head sha>
+  --status action_required`), and the author spoke last: a push, comment or
+  review newer than the maintainer's latest comment or review. Claude Code
+  comments post as the maintainer.
 
-A PR in any of these, and every issue it closes, is not ranked: it goes in
-the report's status lines. Every remaining non-draft PR that closes no kept
-issue is an item of its own. The ranked items are the kept issues plus
-those PRs. `--open-prs` lists those
+Everything else is someone else's move, so it gets no score and no row:
+CI approval and review verdicts are issue-triage's, a reply is the
+author's or reporter's, a merge of their own PR the maintainer already
+knows about. The report counts them in one line.
+
+The ranked items are the ready issues plus every ready PR that closes no
+ready issue. `--open-prs` lists those
 PRs and every kept issue a non-draft open PR closes. Blockers are the ranked
 items that match the release definition.
 
@@ -166,10 +170,8 @@ actually picked. Weights are the user's taste, shared across repos, in
 ```
 Release: <phase in words, e.g. "due: v2.0.0 was 4 months ago">, <blockers left>
 
-Your move:
-- approve CI on #N, #N
-- merge #N (green, yours)
-Waiting on authors: #N (<what was asked>), #N (CI failing)
+Not ready: N waiting on authors or reporters, N need CI approval or a
+review verdict (/issue-triage), N untriaged.
 
 Next:
 1. #N <title>: <why>. Next: <first step>. <prior session link, if any>

@@ -338,9 +338,10 @@ For each, read the PR and its diff, and the issue it closes, then judge:
   only be judged against a mechanism someone has found.
 - **Conventions.** A test for the behaviour, and whatever the project file
   requires of a user-visible change (a changelog fragment, a docs edit).
-- **CI.** Whether checks ran and passed. No checks at all on a fork PR usually
-  means its workflows wait on the maintainer's approval for a first-time
-  contributor; say so rather than reporting "no failures".
+- **CI.** Whether checks ran and passed. A first-time contributor's workflows
+  wait on the maintainer's approval:
+  `gh run list --commit <head sha> --status action_required` lists them.
+  Such a PR is a gap, "approve CI", not "no failures".
 - **Collisions.** Mergeable against `main`, and whether another open PR edits
   the same function, so the maintainer knows which to land first.
 
@@ -351,7 +352,7 @@ the diff.
 
 These four checks say whether a PR is complete, not whether it is right, so
 the verdict they support is "looks complete", never "mergeable". When a PR
-passes them, with CI not yet run on a fork counting as a pass, start a
+passes them, CI included, start a
 separate session per PR to code-review it, so the maintainer gets a merge
 decision rather than a checklist; where the harness has no separate sessions,
 run the review in a subagent. The brief gives the PR and the issue it closes,
@@ -409,7 +410,7 @@ maintainer decides whether to approve or merge.
 **Assessment**: <one or two lines: what it changes and whether that is the mechanism>
 **Gaps**: <missing test / changelog / docs, CI not run, collision with [#PPP](…) — or "none">
 **AI-built**: <likely / possible / unlikely — the evidence in one line>
-**Verdict**: <looks complete — review in <session link> / needs <what> / blocked on <design question>>
+**Verdict**: <looks complete — review in <session link> / approve CI / needs <what> / blocked on <design question>>
 ```
 
 ## The overdue report
