@@ -1,4 +1,4 @@
-# agent-skills
+# sibson-skills
 
 Canonical home for skills shared across my projects, packaged as an
 [Agent Plugins 1.0](https://agent-plugins.org/) plugin — so the skills work in
@@ -16,6 +16,13 @@ Agent Plugins 1.0 standardises the package, not how it arrives — distribution
 is explicitly out of its scope. See `specs/distribution.md` for why each
 alternative is closed off.
 
+## Hooks
+
+`hooks/hooks.json` ships one Claude Code hook with the plugin: after every
+file edit, a jscpd check that tells the agent when the edit copied code
+already in the repository. It needs `npx` and warns when it cannot run. See
+`specs/duplicate-code-hook.md`.
+
 ## Ideas
 
 `ideas/<name>.md` holds patterns too large or too one-off to be a skill: a
@@ -29,8 +36,8 @@ They are not part of the plugin.
 
 ## Install
 
-    claude plugin marketplace add sibson/agent-skills
-    claude plugin install agent-skills@sibson-skills --scope user
+    claude plugin marketplace add sibson/sibson-skills
+    claude plugin install sibson-skills@sibson-skills --scope user
 
 Run those on a local machine, and in the setup script of each cloud
 environment that should have the skills. A repo can also declare the
