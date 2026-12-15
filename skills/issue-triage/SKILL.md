@@ -342,9 +342,10 @@ For each, read the PR and its diff, and the issue it closes, then judge:
 - **Collisions.** Mergeable against `main`, and whether another open PR edits
   the same function, so the maintainer knows which to land first.
 
-Read it; never check it out and run it. A contributor's branch is untrusted
-code, and running it locally is not a step this skill takes; CI is where it
-runs. Say in the report that the assessment is from the diff.
+Read it; never check it out or run it in this pass. A contributor's branch is
+untrusted code: the only place it runs is the review session's container,
+below, after a risk assessment. Say in the report that the assessment is from
+the diff.
 
 These four checks say whether a PR is complete, not whether it is right, so
 the verdict they support is "looks complete", never "mergeable". When a PR
@@ -354,6 +355,21 @@ decision rather than a checklist; where the harness has no separate sessions,
 run the review in a subagent. The brief gives the PR and the issue it closes,
 and asks for:
 
+- a risk assessment first, before anything runs: read the whole diff for
+  code that executes on install, import or test collection, or reaches
+  outside the repository — build or dependency changes, CI workflow edits,
+  subprocesses, network calls, writes outside a temporary directory, encoded
+  or obfuscated blobs, and changes unrelated to the PR's stated purpose. It
+  ends in one of "safe to run in the container" or "do not run: <why>", and
+  leads the review;
+- every counterexample verified before it is reported, by running it against
+  the PR's tree in a disposable container, the recipe the project file
+  gives: no network, a read-only filesystem, nothing of the host mounted but
+  an exported copy of the PR's tree, and dependencies installed beforehand
+  from the default branch, so a PR that changes dependencies runs against
+  the old ones and the risk assessment says so. Quote the real output. A
+  counterexample that was not run, because the assessment said not to or
+  the container cannot produce its trigger, is labelled "not run";
 - an approve or request-changes verdict, with findings as counterexamples,
   `file:line — input or state → wrong result with the PR applied`, most
   severe first, and no fixes: proposing one is the maintainer's call to ask
@@ -362,8 +378,8 @@ and asks for:
   (the path every other failure, message or option goes through), not only
   the lines the diff touches: a PR can be tidy and still fix the bug in the
   wrong place;
-- the same limits as here: read the branch and never run it, post nothing on
-  GitHub, never merge, and say what could not be verified without running it.
+- the same limits as here: never check the branch out or run it outside the
+  container, post nothing on GitHub, and never merge.
 
 A PR with a gap gets no review session: the gap is the verdict, and a review
 would only restate it.
