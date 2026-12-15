@@ -392,7 +392,9 @@ and asks for:
   container, post nothing on GitHub, and never merge.
 
 A PR with a gap gets no review session: the gap is the verdict, and a review
-would only restate it.
+would only restate it. Once the maintainer has acted on a review — its
+findings posted, the PR merged or closed — archive its session, so the
+sidebar holds only reviews still waiting on a decision.
 
 Post nothing on the PR or its issue. The rule in "What you may and may not do"
 holds here unchanged: this report and the reviews are the deliverable, and the
