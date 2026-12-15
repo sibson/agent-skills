@@ -92,6 +92,7 @@ PROJECT = """# issue-triage: demo
 - Slug: `sibson/vncdotool` — `OWNER` = `sibson`, `NAME` = `vncdotool`.
 - Maintainer login (`MAINTAINER`): `sibson`.
 - Overdue threshold: **60 days**.
+- Session name: `demo - Triage`.
 
 ## Release
 
@@ -114,7 +115,7 @@ class ReadProjectTest(unittest.TestCase):
 
     def test_reads_repository_and_release_facts(self):
         self.assertEqual(self.read(PROJECT), {
-            "release_section": True, "repo": "sibson/vncdotool", "maintainer": "sibson", "overdue_days": 60,
+            "release_section": True, "repo": "sibson/vncdotool", "maintainer": "sibson", "overdue_days": 60, "session_name": "demo - Triage",
             "blocker_milestone": "2.1", "blocker_label": "release-blocker", "due_months": 4, "overdue_months": 8})
 
     def test_missing_release_section_sets_no_blocker_rule(self):

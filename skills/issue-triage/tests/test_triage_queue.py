@@ -48,5 +48,16 @@ class WaitingPrsTest(unittest.TestCase):
         self.assertEqual({p["number"]: p["shares_files_with"] for p in got}, {1: [2], 2: [1], 3: []})
 
 
+class FailedTestsTest(unittest.TestCase):
+    def test_reads_unittest_ids_old_and_new_and_pytest_once_each(self):
+        log = ("Tests\tRun\t2026-12-14T00:00:00Z FAIL: test_scroll (tests.test_command.TestCmd.test_scroll)\n"
+               "Tests\tRun\t2026-12-14T00:00:01Z ERROR: test_click (tests.test_client.TestClient)\n"
+               "Tests\tRun\t2026-12-14T00:00:02Z FAIL: test_scroll (tests.test_command.TestCmd.test_scroll)\n"
+               "FAILED tests/test_x.py::test_y - AssertionError\n")
+        self.assertEqual(triage_queue.failed_tests(log), [
+            "tests.test_command.TestCmd.test_scroll", "tests.test_client.TestClient.test_click",
+            "tests/test_x.py::test_y"])
+
+
 if __name__ == "__main__":
     unittest.main()

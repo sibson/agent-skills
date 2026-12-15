@@ -220,6 +220,8 @@ def read_project(path: Path) -> dict:
                 project["blocker_label"] = m.group(1)
             if m := re.match(r"\s*(due_months|overdue_months):\s*(\d+)", line):
                 project[m.group(1)] = int(m.group(2))
+        elif "session name" in low and "session_name" not in project and _ticked(line):
+            project["session_name"] = _ticked(line)[0]
         elif "slug" in low and "repo" not in project:
             slugs = [t for t in _ticked(line) if re.fullmatch(r"[\w.-]+/[\w.-]+", t)]
             if slugs:

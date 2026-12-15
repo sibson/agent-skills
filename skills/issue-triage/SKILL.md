@@ -45,10 +45,16 @@ repository you are in lives in `.claude/issue-triage.md` at its root: the repo
 slug and maintainer login, the code map, version dividing lines, the design
 docs, how to write a regression test and where it lives, the changelog, the
 overdue threshold, the session name, where the evals live, and worked examples
-from its own backlog. Read it before step 1, then rename the session to the
-session name it gives, so the sidebar says what the session is for rather than
-`/issue-triage`. Wherever a step below says "the project file",
-that is the file and the section it means.
+from its own backlog. Read it before step 1 of the first issue you
+investigate. A bare run whose `batch` comes back empty does not need it:
+`triage_queue.py` reads the slug, maintainer, threshold and session name
+from it, and the PR report's conventions are the repository's own
+`CLAUDE.md`. Rename the session to the session name, so the sidebar says
+what the session is for rather than `/issue-triage`; for a bare run that
+name is `triage_queue.py`'s `session_name`, and the rename tool, if
+deferred, loads with `ToolSearch` in the same message as the script.
+Wherever a step below says "the project file", that is the file and the
+section it means.
 
 If `.claude/issue-triage.md` does not exist, stop and report that: without it
 every repo-specific step is a guess.
@@ -114,8 +120,7 @@ was mildly annoyed to get the notification. Earn it.
   the same issues on every run: the batch skips an issue until someone other
   than this process comments on it.
 
-  A bare run starts with one call, from the repo root, in the same message
-  as the project file read:
+  A bare run starts with one call, from the repo root:
 
   ```
   python3 <this skill's directory>/scripts/triage_queue.py [--size N]
@@ -348,11 +353,13 @@ latest commit, which per the Definition of Ready makes it the author's move.
 are left out because the maintainer already knows where they stand; a draft
 repro PR from outcome A is one of them.
 
-Each entry carries what the checks below need short of the diff: the issues
-it closes, files changed with line counts and whether any is a test,
-`mergeable`, the checks rollup with each failing check's name and log URL,
-the workflows awaiting approval, and `shares_files_with`, the other waiting
-PRs editing the same files. Do not re-fetch these per PR. Read each diff
+Each entry carries what the checks below need short of the diff: the PR's
+body and opening date; each issue it closes, with labels, body and last
+comments; files changed with line counts and whether any is a test;
+`mergeable`; the checks rollup with each failing check's name and log URL,
+and `failed_tests`, the test ids read from the first failing job's log; the
+workflows awaiting approval; and `shares_files_with`, the other waiting PRs
+editing the same files. Do not re-fetch any of these per PR. Read each diff
 with `gh pr diff N`, all in one message, then judge:
 
 - **Mechanism.** Does the diff address what the linked issue traced, or
@@ -360,12 +367,12 @@ with `gh pr diff N`, all in one message, then judge:
   any docs note it called for? A PR closing an issue nobody has triaged gets
   that issue's investigation first, by the procedure above, since the PR can
   only be judged against a mechanism someone has found.
-- **Conventions.** A test for the behaviour, and whatever the project file
-  requires of a user-visible change (a changelog fragment, a docs edit).
+- **Conventions.** A test for the behaviour, and whatever the repository's
+  `CLAUDE.md` requires of a user-visible change (a changelog fragment, a
+  docs edit).
 - **CI.** Whether checks ran and passed. A first-time contributor's workflows
-  awaiting approval are a gap, "approve CI", not "no failures". For a
-  failing check, read its log only when the failing test names would
-  change the verdict.
+  awaiting approval are a gap, "approve CI", not "no failures". Read a
+  failing job's log only when `failed_tests` is empty.
 - **Collisions.** Mergeable against `main`, and whether another open PR edits
   the same function, so the maintainer knows which to land first.
 

@@ -1,5 +1,7 @@
 import argparse
 import json
+import re
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,8 +15,9 @@ PROCESS_LABELS = sorted(backlog.TRIAGE_LABELS)
 PR_QUERY = """query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
   labels(first:100){nodes{name}}
   pullRequests(states:OPEN,first:100,orderBy:{field:UPDATED_AT,direction:ASC}){nodes{number title isDraft
-    mergeable headRefOid authorAssociation author{__typename login}
-    closingIssuesReferences(first:5){nodes{number title}}
+    body mergeable headRefOid authorAssociation author{__typename login} createdAt
+    closingIssuesReferences(first:5){nodes{number title body createdAt labels(first:20){nodes{name}}
+      comments(last:3){nodes{author{login} createdAt body}}}}
     files(first:100){nodes{path additions deletions}}
     commits(last:1){nodes{commit{committedDate statusCheckRollup{state
       contexts(first:50){nodes{__typename ... on CheckRun{name conclusion detailsUrl}
@@ -58,6 +61,41 @@ def failing(rollup: dict | None) -> list[dict]:
     return out
 
 
+FAILED_TEST = re.compile(r"(?:^|\s)(?:FAIL|ERROR): (test\w*) \(([\w.]+)\)|FAILED ([\w/.]+::[\w:\[\]-]+)")
+
+
+def failed_tests(log: str) -> list[str]:
+    names = []
+    for m in FAILED_TEST.finditer(log):
+        test, where = m.group(1), m.group(2)
+        if not test:
+            name = m.group(3)
+        elif where.endswith(f".{test}"):
+            name = where
+        else:
+            name = f"{where}.{test}"
+        if name not in names:
+            names.append(name)
+    return names
+
+
+def job_failures(repo: str, url: str | None) -> list[str]:
+    m = re.search(r"/job/(\d+)", url or "")
+    if not m:
+        return []
+    try:
+        return failed_tests(backlog.gh("run", "view", "--repo", repo, "--job", m.group(1), "--log-failed"))
+    except subprocess.CalledProcessError:
+        return []
+
+
+def closed_issue(i: dict) -> dict:
+    return {"number": i["number"], "title": i["title"], "opened": i["createdAt"][:10],
+            "labels": sorted(lbl["name"] for lbl in i["labels"]["nodes"]), "body": (i["body"] or "")[:2500],
+            "comments": [{"author": (c["author"] or {}).get("login"), "date": c["createdAt"][:10],
+                          "body": c["body"][:1500]} for c in i["comments"]["nodes"]]}
+
+
 def waiting_prs(data: dict, maintainer: str, repo: str) -> list[dict]:
     out = []
     for pr in data["pullRequests"]["nodes"]:
@@ -77,13 +115,16 @@ def waiting_prs(data: dict, maintainer: str, repo: str) -> list[dict]:
                               "--status", "action_required", "--json", "name")
             awaiting = [r["name"] for r in json.loads(runs or "[]")]
         files = pr["files"]["nodes"]
+        fails = failing(rollup)
         out.append({
             "number": pr["number"], "title": pr["title"], "author": author.get("login"),
             "first_timer": pr["authorAssociation"] in backlog.FIRST_TIMERS,
-            "closes": [{"number": i["number"], "title": i["title"]} for i in pr["closingIssuesReferences"]["nodes"]],
+            "opened": (pr.get("createdAt") or "")[:10], "body": (pr.get("body") or "")[:2500],
+            "closes": [closed_issue(i) for i in pr["closingIssuesReferences"]["nodes"]],
             "pushed": pushed[:10], "mergeable": pr["mergeable"],
             "checks": (rollup or {}).get("state") or ("ACTION_REQUIRED" if awaiting else "NONE"),
-            "failing": failing(rollup), "awaiting_approval": awaiting,
+            "failing": fails, "failed_tests": job_failures(repo, fails[0]["url"]) if fails else [],
+            "awaiting_approval": awaiting,
             "files": [f"{f['path']} +{f['additions']}/-{f['deletions']}" for f in files],
             "touches_tests": any("test" in f["path"] for f in files),
         })
@@ -115,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(timezone.utc)
     present = {lbl["name"] for lbl in data["labels"]["nodes"]}
     summary = {
-        "repo": repo, "maintainer": maintainer,
+        "repo": repo, "maintainer": maintainer, "session_name": project.get("session_name"),
         "batch": batch(pages, maintainer, args.size),
         "prs_waiting": waiting_prs(data, maintainer, repo),
         "overdue": overdue(pages, maintainer, now, project.get("overdue_days", 90)),
