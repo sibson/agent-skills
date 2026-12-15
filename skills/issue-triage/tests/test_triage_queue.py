@@ -1,5 +1,6 @@
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -19,7 +20,8 @@ def pr(number, author="contrib", kind="User", draft=False, pushed="2026-12-02T00
 
 
 def waiting(*prs):
-    return triage_queue.waiting_prs({"pullRequests": {"nodes": list(prs)}}, "sibson", "a/b")
+    with mock.patch.object(triage_queue, "diff", return_value={"diff": "", "diff_truncated": False}):
+        return triage_queue.waiting_prs({"pullRequests": {"nodes": list(prs)}}, "sibson", "a/b")
 
 
 GREEN = {"state": "SUCCESS", "contexts": {"nodes": []}}

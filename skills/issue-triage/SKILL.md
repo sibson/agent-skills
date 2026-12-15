@@ -46,7 +46,9 @@ slug and maintainer login, the code map, version dividing lines, the design
 docs, how to write a regression test and where it lives, the changelog, the
 overdue threshold, the session name, where the evals live, and worked examples
 from its own backlog. Read it before step 1 of the first issue you
-investigate. A bare run whose `batch` comes back empty does not need it:
+investigate, and not before: on a bare run, run `triage_queue.py` first and
+read the project file only if `batch` is not empty. An empty batch does
+not need it:
 `triage_queue.py` reads the slug, maintainer, threshold and session name
 from it, and the PR report's conventions are the repository's own
 `CLAUDE.md`. Rename the session to the session name, so the sidebar says
@@ -359,8 +361,10 @@ comments; files changed with line counts and whether any is a test;
 `mergeable`; the checks rollup with each failing check's name and log URL,
 and `failed_tests`, the test ids read from the first failing job's log; the
 workflows awaiting approval; and `shares_files_with`, the other waiting PRs
-editing the same files. Do not re-fetch any of these per PR. Read each diff
-with `gh pr diff N`, all in one message, then judge:
+editing the same files; and `diff`, the PR's diff, cut at 600 lines when
+`diff_truncated` is true. Do not re-fetch any of these per PR: fetch the
+rest of a diff only when it is truncated and the cut part decides the
+verdict. Then judge:
 
 - **Mechanism.** Does the diff address what the linked issue traced, or
   something adjacent? Does it do what the issue's proposed fix asked, including

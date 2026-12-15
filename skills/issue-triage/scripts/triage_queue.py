@@ -96,6 +96,17 @@ def closed_issue(i: dict) -> dict:
                           "body": c["body"][:1500]} for c in i["comments"]["nodes"]]}
 
 
+DIFF_LINES = 600
+
+
+def diff(repo: str, number: int) -> dict:
+    try:
+        lines = backlog.gh("pr", "diff", str(number), "--repo", repo).splitlines()
+    except subprocess.CalledProcessError:
+        return {"diff": None, "diff_truncated": False}
+    return {"diff": "\n".join(lines[:DIFF_LINES]), "diff_truncated": len(lines) > DIFF_LINES}
+
+
 def waiting_prs(data: dict, maintainer: str, repo: str) -> list[dict]:
     out = []
     for pr in data["pullRequests"]["nodes"]:
@@ -127,6 +138,7 @@ def waiting_prs(data: dict, maintainer: str, repo: str) -> list[dict]:
             "awaiting_approval": awaiting,
             "files": [f"{f['path']} +{f['additions']}/-{f['deletions']}" for f in files],
             "touches_tests": any("test" in f["path"] for f in files),
+            **diff(repo, pr["number"]),
         })
     paths = {}
     for pr in out:
