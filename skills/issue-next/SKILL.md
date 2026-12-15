@@ -164,8 +164,11 @@ Not ready: N waiting on authors or reporters, N need CI approval or a
 review verdict (/issue-triage), N untriaged.
 
 Next:
-1. #N <title>: <why>. Next: <first step>. <prior session link, if any>
+1. [#N](https://github.com/OWNER/NAME/issues/N) <title>: <why>. Next: <first step>. <prior session link, if any>
 2. ...
 
 <quiet-issues line>
 ```
+
+Every issue or PR number in the report, the not-ready line included, is a
+link: `/issues/N` for an issue, `/pull/N` for a PR.
