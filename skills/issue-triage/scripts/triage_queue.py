@@ -16,7 +16,7 @@ PR_QUERY = """query($owner:String!,$name:String!){repository(owner:$owner,name:$
   labels(first:100){nodes{name}}
   pullRequests(states:OPEN,first:100,orderBy:{field:UPDATED_AT,direction:ASC}){nodes{number title isDraft
     body mergeable headRefOid authorAssociation author{__typename login} createdAt
-    closingIssuesReferences(first:5){nodes{number title body createdAt labels(first:20){nodes{name}}
+    closingIssuesReferences(first:5){nodes{number title body createdAt author{login} labels(first:20){nodes{name}}
       comments(last:3){nodes{author{login} createdAt body}}}}
     files(first:100){nodes{path additions deletions}}
     commits(last:1){nodes{commit{committedDate statusCheckRollup{state
@@ -89,8 +89,34 @@ def job_failures(repo: str, url: str | None) -> list[str]:
         return []
 
 
+FAST_FOLLOW_HOURS = 48
+ACTIVITY_DAYS = 7
+
+
+def author_activity(login: str, now: datetime) -> dict:
+    since = (now - timedelta(days=ACTIVITY_DAYS)).date().isoformat()
+    try:
+        found = json.loads(backlog.gh("search", "prs", "--author", login, "--created", f">={since}",
+                                      "--limit", "300", "--json", "repository") or "[]")
+    except subprocess.CalledProcessError:
+        return {"days": ACTIVITY_DAYS, "prs": None, "repos": None}
+    return {"days": ACTIVITY_DAYS, "prs": len(found),
+            "repos": len({p["repository"]["nameWithOwner"] for p in found})}
+
+
+def follow_up(pr: dict, maintainer: str) -> dict:
+    issues = pr["closingIssuesReferences"]["nodes"]
+    own = [i for i in issues if (i.get("author") or {}).get("login") == maintainer]
+    hours = [(when(pr["createdAt"]) - when(i["createdAt"])).total_seconds() / 3600
+             for i in issues if pr.get("createdAt")]
+    soonest = round(min(hours), 1) if hours else None
+    return {"on_maintainer_issue": [i["number"] for i in own], "hours_after_issue": soonest,
+            "fast_follow": bool(own) and soonest is not None and soonest <= FAST_FOLLOW_HOURS}
+
+
 def closed_issue(i: dict) -> dict:
     return {"number": i["number"], "title": i["title"], "opened": i["createdAt"][:10],
+            "author": (i.get("author") or {}).get("login"),
             "labels": sorted(lbl["name"] for lbl in i["labels"]["nodes"]), "body": (i["body"] or "")[:2500],
             "comments": [{"author": (c["author"] or {}).get("login"), "date": c["createdAt"][:10],
                           "body": c["body"][:1500]} for c in i["comments"]["nodes"]]}
@@ -121,7 +147,8 @@ def diff(repo: str, number: int) -> dict:
         return {"diff": None, "diff_truncated": False}
 
 
-def waiting_prs(data: dict, maintainer: str, repo: str) -> list[dict]:
+def waiting_prs(data: dict, maintainer: str, repo: str, now: datetime | None = None) -> list[dict]:
+    now = now or datetime.now(timezone.utc)
     out = []
     for pr in data["pullRequests"]["nodes"]:
         author = pr["author"] or {}
@@ -146,6 +173,8 @@ def waiting_prs(data: dict, maintainer: str, repo: str) -> list[dict]:
             "first_timer": pr["authorAssociation"] in backlog.FIRST_TIMERS,
             "opened": (pr.get("createdAt") or "")[:10], "body": (pr.get("body") or "")[:2500],
             "closes": [closed_issue(i) for i in pr["closingIssuesReferences"]["nodes"]],
+            **follow_up(pr, maintainer),
+            "author_activity": author_activity(author.get("login"), now),
             "pushed": pushed[:10], "mergeable": pr["mergeable"],
             "checks": (rollup or {}).get("state") or ("ACTION_REQUIRED" if awaiting else "NONE"),
             "failing": fails, "failed_tests": job_failures(repo, fails[0]["url"]) if fails else [],
@@ -184,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = {
         "repo": repo, "maintainer": maintainer, "session_name": project.get("session_name"),
         "batch": batch(pages, maintainer, args.size),
-        "prs_waiting": waiting_prs(data, maintainer, repo),
+        "prs_waiting": waiting_prs(data, maintainer, repo, now),
         "overdue": overdue(pages, maintainer, now, project.get("overdue_days", 90)),
         "missing_labels": [lbl for lbl in PROCESS_LABELS if lbl not in present],
     }

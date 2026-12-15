@@ -8,11 +8,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import triage_queue  # noqa: E402
 
 
+def issue(number, author="sibson", opened="2026-12-01T00:00:00Z"):
+    return {"number": number, "title": f"issue {number}", "body": "", "createdAt": opened,
+            "author": {"login": author}, "labels": {"nodes": []}, "comments": {"nodes": []}}
+
+
 def pr(number, author="contrib", kind="User", draft=False, pushed="2026-12-02T00:00:00Z", replies=(),
-       rollup=None, files=("a.py",)):
+       rollup=None, files=("a.py",), opened="2026-12-02T00:00:00Z", closes=()):
     return {"number": number, "title": f"pr {number}", "isDraft": draft, "mergeable": "MERGEABLE",
             "headRefOid": "sha", "authorAssociation": "CONTRIBUTOR", "author": {"__typename": kind, "login": author},
-            "closingIssuesReferences": {"nodes": []},
+            "createdAt": opened, "closingIssuesReferences": {"nodes": list(closes)},
             "files": {"nodes": [{"path": f, "additions": 1, "deletions": 0} for f in files]},
             "commits": {"nodes": [{"commit": {"committedDate": pushed, "statusCheckRollup": rollup}}]},
             "comments": {"nodes": [{"author": {"login": "sibson"}, "createdAt": at} for at in replies]},
@@ -20,7 +25,8 @@ def pr(number, author="contrib", kind="User", draft=False, pushed="2026-12-02T00
 
 
 def waiting(*prs):
-    with mock.patch.object(triage_queue, "diff", return_value={"diff": "", "diff_truncated": False}):
+    with mock.patch.object(triage_queue, "diff", return_value={"diff": "", "diff_truncated": False}), \
+            mock.patch.object(triage_queue, "author_activity", return_value={"days": 7, "prs": 1, "repos": 1}):
         return triage_queue.waiting_prs({"pullRequests": {"nodes": list(prs)}}, "sibson", "a/b")
 
 
@@ -48,6 +54,25 @@ class WaitingPrsTest(unittest.TestCase):
         got = waiting(pr(1, rollup=GREEN, files=["x.py"]), pr(2, rollup=GREEN, files=["x.py", "y.py"]),
                       pr(3, rollup=GREEN, files=["z.py"]))
         self.assertEqual({p["number"]: p["shares_files_with"] for p in got}, {1: [2], 2: [1], 3: []})
+
+    def test_pr_within_two_days_of_a_maintainer_issue_is_a_fast_follow(self):
+        got = waiting(pr(1, rollup=GREEN, opened="2026-12-01T06:00:00Z", closes=[issue(10)]),
+                      pr(2, rollup=GREEN, opened="2026-12-05T00:00:00Z", closes=[issue(11)]),
+                      pr(3, rollup=GREEN, opened="2026-12-01T06:00:00Z", closes=[issue(12, author="reporter")]),
+                      pr(4, rollup=GREEN))
+        self.assertEqual({p["number"]: (p["on_maintainer_issue"], p["hours_after_issue"], p["fast_follow"])
+                          for p in got},
+                         {1: ([10], 6.0, True), 2: ([11], 96.0, False), 3: ([], 6.0, False), 4: ([], None, False)})
+
+
+class AuthorActivityTest(unittest.TestCase):
+    def test_counts_prs_and_distinct_repos(self):
+        found = '[{"repository":{"nameWithOwner":"a/x"}},{"repository":{"nameWithOwner":"a/x"}},' \
+                '{"repository":{"nameWithOwner":"b/y"}}]'
+        with mock.patch.object(triage_queue.backlog, "gh", return_value=found) as gh:
+            got = triage_queue.author_activity("someone", triage_queue.when("2026-12-15T00:00:00Z"))
+        self.assertEqual(got, {"days": 7, "prs": 3, "repos": 2})
+        self.assertIn(">=2026-12-08", gh.call_args.args)
 
 
 class CapDiffTest(unittest.TestCase):
