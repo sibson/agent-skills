@@ -97,14 +97,28 @@ def closed_issue(i: dict) -> dict:
 
 
 DIFF_LINES = 600
+DIFF_LINE_CHARS = 300
+DIFF_CHARS = 40000
+
+
+def cap_diff(text: str) -> dict:
+    kept, size, truncated = [], 0, False
+    for i, line in enumerate(text.splitlines()):
+        if i >= DIFF_LINES or size >= DIFF_CHARS:
+            truncated = True
+            break
+        if len(line) > DIFF_LINE_CHARS:
+            line, truncated = line[:DIFF_LINE_CHARS] + " [line cut]", True
+        kept.append(line)
+        size += len(line) + 1
+    return {"diff": "\n".join(kept), "diff_truncated": truncated}
 
 
 def diff(repo: str, number: int) -> dict:
     try:
-        lines = backlog.gh("pr", "diff", str(number), "--repo", repo).splitlines()
+        return cap_diff(backlog.gh("pr", "diff", str(number), "--repo", repo))
     except subprocess.CalledProcessError:
         return {"diff": None, "diff_truncated": False}
-    return {"diff": "\n".join(lines[:DIFF_LINES]), "diff_truncated": len(lines) > DIFF_LINES}
 
 
 def waiting_prs(data: dict, maintainer: str, repo: str) -> list[dict]:

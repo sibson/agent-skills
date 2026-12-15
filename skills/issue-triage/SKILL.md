@@ -361,7 +361,7 @@ comments; files changed with line counts and whether any is a test;
 `mergeable`; the checks rollup with each failing check's name and log URL,
 and `failed_tests`, the test ids read from the first failing job's log; the
 workflows awaiting approval; and `shares_files_with`, the other waiting PRs
-editing the same files; and `diff`, the PR's diff, cut at 600 lines when
+editing the same files; and `diff`, the PR's diff, cut at 600 lines or 40k characters, with over-long lines shortened, when
 `diff_truncated` is true. Do not re-fetch any of these per PR: fetch the
 rest of a diff only when it is truncated and the cut part decides the
 verdict. Then judge:

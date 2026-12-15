@@ -50,6 +50,21 @@ class WaitingPrsTest(unittest.TestCase):
         self.assertEqual({p["number"]: p["shares_files_with"] for p in got}, {1: [2], 2: [1], 3: []})
 
 
+class CapDiffTest(unittest.TestCase):
+    def test_short_diff_is_whole(self):
+        self.assertEqual(triage_queue.cap_diff("a\nb"), {"diff": "a\nb", "diff_truncated": False})
+
+    def test_one_long_line_is_cut_and_flagged(self):
+        got = triage_queue.cap_diff("x" * 100000)
+        self.assertTrue(got["diff_truncated"])
+        self.assertLess(len(got["diff"]), 400)
+
+    def test_total_size_is_bounded_under_the_line_cap(self):
+        got = triage_queue.cap_diff("\n".join(["y" * 290] * 500))
+        self.assertTrue(got["diff_truncated"])
+        self.assertLessEqual(len(got["diff"]), triage_queue.DIFF_CHARS + 300)
+
+
 class FailedTestsTest(unittest.TestCase):
     def test_reads_unittest_ids_old_and_new_and_pytest_once_each(self):
         log = ("Tests\tRun\t2026-12-14T00:00:00Z FAIL: test_scroll (tests.test_command.TestCmd.test_scroll)\n"
