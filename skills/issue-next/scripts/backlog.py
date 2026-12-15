@@ -1,4 +1,6 @@
 import argparse
+import contextlib
+import io
 import json
 import re
 import subprocess
@@ -6,6 +8,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import rank
 import store
 
 TRIAGE_LABELS = {"confirmed", "has-repro", "needs-info", "probably-fixed", "duplicate", "documentation",
@@ -197,6 +200,38 @@ def thread(repo: str, number: str, kind: str) -> dict:
                          for c in view["comments"][-3:]]}
 
 
+def _ticked(line: str) -> list[str]:
+    return re.findall(r"`([^`]+)`", line)
+
+
+def read_project(path: Path) -> dict:
+    project: dict = {"release_section": False}
+    section = ""
+    for line in path.read_text().splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip().lower()
+            project["release_section"] = project["release_section"] or section == "release"
+            continue
+        low = line.lower()
+        if section == "release":
+            if m := re.search(r"milestone\s+`([^`]+)`", line):
+                project["blocker_milestone"] = m.group(1)
+            if m := re.search(r"label(?:led)?\s+`([^`]+)`", line):
+                project["blocker_label"] = m.group(1)
+            if m := re.match(r"\s*(due_months|overdue_months):\s*(\d+)", line):
+                project[m.group(1)] = int(m.group(2))
+        elif "slug" in low and "repo" not in project:
+            slugs = [t for t in _ticked(line) if re.fullmatch(r"[\w.-]+/[\w.-]+", t)]
+            if slugs:
+                project["repo"] = slugs[0]
+        elif "maintainer" in low and "maintainer" not in project and _ticked(line):
+            project["maintainer"] = _ticked(line)[-1]
+        elif "overdue" in low and "overdue_days" not in project:
+            if m := re.search(r"(\d+)\s*days", line):
+                project["overdue_days"] = int(m.group(1))
+    return project
+
+
 def history(data: dict, ranked: list[str]) -> dict[str, dict]:
     out = {}
     for n in ranked:
@@ -209,14 +244,30 @@ def history(data: dict, ranked: list[str]) -> dict[str, dict]:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="backlog.py")
-    p.add_argument("--repo", required=True)
-    p.add_argument("--maintainer", required=True)
-    p.add_argument("--overdue-days", type=int, default=90)
+    p.add_argument("--project", type=Path, default=Path(".claude/issue-triage.md"))
+    p.add_argument("--repo")
+    p.add_argument("--maintainer")
+    p.add_argument("--overdue-days", type=int)
     p.add_argument("--blocker-label")
     p.add_argument("--blocker-milestone")
+    p.add_argument("--due-months", type=int)
+    p.add_argument("--overdue-months", type=int)
+    p.add_argument("--mood", choices=rank.MOODS)
+    p.add_argument("--limit", type=int, default=5)
+    p.add_argument("--dry-run", action="store_true")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--root", type=Path, default=store.DEFAULT_ROOT)
     args = p.parse_args(argv)
+
+    if not args.project.exists():
+        p.error(f"{args.project} not found: run from the repo root, or pass --project")
+    project = read_project(args.project)
+    for key, default in (("repo", None), ("maintainer", None), ("overdue_days", 90), ("blocker_label", None),
+                         ("blocker_milestone", None), ("due_months", 3), ("overdue_months", 6)):
+        if getattr(args, key) is None:
+            setattr(args, key, project.get(key, default))
+    if not args.repo or not args.maintainer:
+        p.error(f"{args.project} names no repo slug or maintainer login: pass --repo and --maintainer")
 
     pages = gather(args.repo)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -240,26 +291,43 @@ def main(argv: list[str] | None = None) -> int:
 
     release = last_release()
     blocking = blockers(pages, ranked, args.blocker_label, args.blocker_milestone)
-    rank_cmd = [f"python3 {Path(__file__).resolve().parent / 'rank.py'}", f"--repo {args.repo}",
-                f"--updated {args.out / 'updated.json'}", f"--untriaged {len(c['untriaged'])}"]
-    if stale:
-        rank_cmd += [f"--scores {args.out / 'scores.json'}", f"--fingerprints {args.out / 'fingerprints.json'}"]
+    rank_args = ["--repo", args.repo, "--root", str(args.root), "--updated", str(args.out / "updated.json"),
+                 "--untriaged", str(len(c["untriaged"])), "--limit", str(args.limit),
+                 "--due-months", str(args.due_months), "--overdue-months", str(args.overdue_months)]
     if release:
-        rank_cmd.append(f"--last-release {release[1]}")
+        rank_args += ["--last-release", release[1]]
     if blocking:
-        rank_cmd.append("--blockers " + ",".join(blocking))
+        rank_args += ["--blockers", ",".join(blocking)]
     if c["open_prs"]:
-        rank_cmd.append("--open-prs " + ",".join(c["open_prs"]))
+        rank_args += ["--open-prs", ",".join(c["open_prs"])]
+    if args.mood:
+        rank_args += ["--mood", args.mood]
+    if args.dry_run:
+        rank_args.append("--dry-run")
+
+    ranking, rank_cmd = None, None
+    if stale:
+        rank_args += ["--scores", str(args.out / "scores.json"), "--fingerprints", str(args.out / "fingerprints.json")]
+        rank_cmd = " ".join([f"python3 {Path(__file__).resolve().parent / 'rank.py'}", *rank_args])
+    else:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            if rank.main(rank_args):
+                return 1
+        ranking = buf.getvalue()
 
     summary = {
+        "repo": args.repo,
         "release": {"tag": release[0], "date": release[1]} if release else None,
+        "release_section": project["release_section"],
         "blocker_rule": bool(args.blocker_label or args.blocker_milestone),
         "untriaged": c["untriaged"], "quiet": c["quiet"], "not_ready": c["not_ready"],
         "ranked": ranked, "blockers": blocking, "open_prs": c["open_prs"],
         "shown_before": seen,
         "titles": {n: c["titles"][n] for n in ranked},
+        "ranking": ranking,
         "scores_file": str(args.out / "scores.json") if stale else None,
-        "rank": " ".join(rank_cmd),
+        "rank": rank_cmd,
         "to_score": threads,
     }
     sys.stdout.write(json.dumps(summary, indent=1) + "\n")

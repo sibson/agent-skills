@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -82,6 +83,44 @@ class ClassifyTest(unittest.TestCase):
     def test_bot_draft_and_own_prs_are_not_items(self):
         c = classify([], [pr(10, author="dependabot"), pr(11, draft=True), pr(12, author="sibson")])
         self.assertEqual((c["ranked"], c["not_ready"]), ([], {}))
+
+
+PROJECT = """# issue-triage: demo
+
+## Repository
+
+- Slug: `sibson/vncdotool` — `OWNER` = `sibson`, `NAME` = `vncdotool`.
+- Maintainer login (`MAINTAINER`): `sibson`.
+- Overdue threshold: **60 days**.
+
+## Release
+
+Blockers: issues in milestone `2.1`, or labelled `release-blocker`.
+due_months: 4
+overdue_months: 8
+
+## Step 6: open PRs
+
+Skim for `foo/bar` and a 30 days slug of maintainer `nobody`.
+"""
+
+
+class ReadProjectTest(unittest.TestCase):
+    def read(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "issue-triage.md"
+            path.write_text(text)
+            return backlog.read_project(path)
+
+    def test_reads_repository_and_release_facts(self):
+        self.assertEqual(self.read(PROJECT), {
+            "release_section": True, "repo": "sibson/vncdotool", "maintainer": "sibson", "overdue_days": 60,
+            "blocker_milestone": "2.1", "blocker_label": "release-blocker", "due_months": 4, "overdue_months": 8})
+
+    def test_missing_release_section_sets_no_blocker_rule(self):
+        project = self.read(PROJECT.split("## Release")[0])
+        self.assertFalse(project["release_section"])
+        self.assertNotIn("blocker_label", project)
 
 
 if __name__ == "__main__":
