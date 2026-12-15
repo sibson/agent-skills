@@ -103,17 +103,19 @@ def prune(store: dict, open_numbers: set[str]) -> None:
         del store["items"][n]
 
 
-def import_scores(store: dict, scores: list[dict]) -> None:
+def import_scores(store: dict, scores: list[dict], fingerprints: dict[str, str] | None = None) -> None:
     for s in scores:
         for field in SCORE_FIELDS:
             v = s.get(field)
             if not isinstance(v, int) or not 1 <= v <= 5:
                 raise StoreError(f"#{s.get('number')}: {field}={v!r} is not an integer 1-5")
+        if fingerprints is not None and not s.get("as_of") and str(s["number"]) not in fingerprints:
+            raise StoreError(f"#{s['number']}: not in the fingerprints file; it is not a ranked item")
     for s in scores:
         number = str(s["number"])
         entry = {f: s[f] for f in SCORE_FIELDS}
         entry["reason"] = s.get("reason", "")
-        entry["fingerprint"] = s.get("fingerprint", "")
+        entry["fingerprint"] = s.get("fingerprint") or (fingerprints or {}).get(number, "")
         if s.get("as_of"):
             store["backfill"][f"{number}@{s['as_of']}"] = entry
         else:
@@ -147,7 +149,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("stale").add_argument("file", type=Path)
-    sub.add_parser("import").add_argument("file", type=Path)
+    imp = sub.add_parser("import")
+    imp.add_argument("file", type=Path)
+    imp.add_argument("--fingerprints", type=Path)
     sub.add_parser("prune").add_argument("numbers", nargs="*")
     sub.add_parser("pick").add_argument("number")
     fp = sub.add_parser("fingerprints")
@@ -174,7 +178,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         with update(path) as data:
             if args.cmd == "import":
-                import_scores(data, json.loads(args.file.read_text()))
+                fps = json.loads(args.fingerprints.read_text()) if args.fingerprints else None
+                import_scores(data, json.loads(args.file.read_text()), fps)
             elif args.cmd == "prune":
                 prune(data, set(args.numbers))
             elif args.cmd == "pick":

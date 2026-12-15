@@ -105,10 +105,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--today", type=date.fromisoformat, default=date.today())
     p.add_argument("--untriaged", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--scores", type=Path)
+    p.add_argument("--fingerprints", type=Path)
     args = p.parse_args(argv)
+    if args.scores and not args.fingerprints:
+        p.error("--scores needs --fingerprints")
 
     path = store.store_path(args.repo, args.root)
     try:
+        if args.scores:
+            with store.update(path) as fresh:
+                store.import_scores(fresh, json.loads(args.scores.read_text()),
+                                    json.loads(args.fingerprints.read_text()))
         data = store.load(path)
     except store.StoreError as e:
         sys.stderr.write(f"rank.py: {e}\n")

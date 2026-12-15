@@ -188,21 +188,13 @@ def last_release() -> tuple[str, str] | None:
     return tag, day
 
 
-def fenced(text: str) -> str:
-    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
-    fence = "`" * max(3, longest + 1)
-    return f"{fence}text\n{text}\n{fence}"
-
-
-def thread_text(repo: str, number: str, kind: str) -> str:
+def thread(repo: str, number: str, kind: str) -> dict:
     view = json.loads(gh(kind, "view", number, "--repo", repo, "--json", "title,body,labels,comments"))
-    parts = [f"## #{number}", "title: " + json.dumps(view["title"]),
-             "labels: " + ", ".join(lbl["name"] for lbl in view["labels"]),
-             "", "body:", fenced((view["body"] or "")[:3000])]
-    for c in view["comments"][-3:]:
-        parts += ["", f"comment by {json.dumps(c['author']['login'])} on {c['createdAt'][:10]}:",
-                  fenced(c["body"][:2000])]
-    return "\n".join(parts)
+    return {"number": int(number), "kind": kind, "title": view["title"],
+            "labels": [lbl["name"] for lbl in view["labels"]],
+            "body": (view["body"] or "")[:3000],
+            "comments": [{"author": c["author"]["login"], "date": c["createdAt"][:10], "body": c["body"][:2000]}
+                         for c in view["comments"][-3:]]}
 
 
 def history(data: dict, ranked: list[str]) -> dict[str, dict]:
@@ -216,7 +208,7 @@ def history(data: dict, ranked: list[str]) -> dict[str, dict]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="prep.py")
+    p = argparse.ArgumentParser(prog="backlog.py")
     p.add_argument("--repo", required=True)
     p.add_argument("--maintainer", required=True)
     p.add_argument("--overdue-days", type=int, default=90)
@@ -244,16 +236,14 @@ def main(argv: list[str] | None = None) -> int:
         seen = history(data, ranked)
 
     pr_numbers = {str(pr["number"]) for pr in pages[0]["data"]["repository"]["pullRequests"]["nodes"]}
-    texts = [thread_text(args.repo, n, "pr" if n in pr_numbers else "issue") for n in stale]
-    (args.out / "to_score.md").write_text("\n\n".join(texts))
-    (args.out / "scores_template.json").write_text(json.dumps(
-        [{"number": int(n), "urgency": 0, "impact": 0, "uncertainty": 0, "reason": "", "fingerprint": fps[n]}
-         for n in stale], indent=1))
+    threads = [thread(args.repo, n, "pr" if n in pr_numbers else "issue") for n in stale]
 
     release = last_release()
     blocking = blockers(pages, ranked, args.blocker_label, args.blocker_milestone)
     rank_cmd = [f"python3 {Path(__file__).resolve().parent / 'rank.py'}", f"--repo {args.repo}",
                 f"--updated {args.out / 'updated.json'}", f"--untriaged {len(c['untriaged'])}"]
+    if stale:
+        rank_cmd += [f"--scores {args.out / 'scores.json'}", f"--fingerprints {args.out / 'fingerprints.json'}"]
     if release:
         rank_cmd.append(f"--last-release {release[1]}")
     if blocking:
@@ -266,10 +256,11 @@ def main(argv: list[str] | None = None) -> int:
         "blocker_rule": bool(args.blocker_label or args.blocker_milestone),
         "untriaged": c["untriaged"], "quiet": c["quiet"], "not_ready": c["not_ready"],
         "ranked": ranked, "blockers": blocking, "open_prs": c["open_prs"],
-        "to_score": stale, "shown_before": seen,
-        "titles": {n: c["titles"][n] for n in ranked + stale},
-        "files": {"to_score": str(args.out / "to_score.md"), "scores": str(args.out / "scores_template.json")},
+        "shown_before": seen,
+        "titles": {n: c["titles"][n] for n in ranked},
+        "scores_file": str(args.out / "scores.json") if stale else None,
         "rank": " ".join(rank_cmd),
+        "to_score": threads,
     }
     sys.stdout.write(json.dumps(summary, indent=1) + "\n")
     return 0

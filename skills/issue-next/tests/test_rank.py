@@ -3,7 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
 from pathlib import Path
 
@@ -125,6 +125,29 @@ class CliTest(unittest.TestCase):
 
     def test_overdue_line(self):
         self.assertIn("overdue release", self.run_cli("--last-release", "2026-01-01"))
+
+    def test_scores_are_imported_with_their_fingerprints_before_ranking(self):
+        scores = self.root / "scores.json"
+        scores.write_text(json.dumps([{"number": 9, "urgency": 5, "impact": 5, "uncertainty": 1, "reason": "new"}]))
+        fps = self.root / "fingerprints.json"
+        fps.write_text(json.dumps({"7": "f7", "9": "f9"}))
+        out = self.run_cli("--last-release", "2026-10-01", "--dry-run", "--scores", str(scores),
+                           "--fingerprints", str(fps))
+        self.assertLess(out.index("#9"), out.index("#7"))
+        self.assertEqual(store.load(self.path)["items"]["9"]["fingerprint"], "f9")
+
+    def test_scores_for_an_unranked_number_are_refused(self):
+        scores = self.root / "scores.json"
+        scores.write_text(json.dumps([{"number": 5, "urgency": 1, "impact": 1, "uncertainty": 1}]))
+        fps = self.root / "fingerprints.json"
+        fps.write_text(json.dumps({"7": "f7"}))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = rank.main(["--repo", "sibson/redbeat", "--root", str(self.root), "--updated", str(self.updated),
+                              "--scores", str(scores), "--fingerprints", str(fps)])
+        self.assertEqual(code, 1)
+        self.assertIn("#5", err.getvalue())
+        self.assertNotIn("5", store.load(self.path)["items"])
 
     def test_cli_appends_log(self):
         self.run_cli("--last-release", "2026-10-01", "--blockers", "9")
