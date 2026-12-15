@@ -128,7 +128,9 @@ stays the maintainer's call; never call `issue_write` with `state` or
 adjacent fix (Outcome D) is not D2 just because it looks close enough. Never
 push to `main`.
 
-You may not review, approve, or comment on someone else's open PR. When one
+You may not review, approve, or comment on someone else's open PR unless the
+maintainer asks you to post a review session's findings, and then only the
+counterexamples that were run, as a comment, never an approval. When one
 addresses the issue you're triaging, your assessment of it goes in the run
 report: deciding whether to review or merge it is the maintainer's job, and a
 contributor whose two-year-old PR suddenly gets a critique from a triage bot is
@@ -370,6 +372,14 @@ and asks for:
   the old ones and the risk assessment says so. Quote the real output. A
   counterexample that was not run, because the assessment said not to or
   the container cannot produce its trigger, is labelled "not run";
+- whether the PR was built with AI, as likely, possible or unlikely, with
+  the evidence: tool trailers or their conspicuous absence, the author's
+  recent PR volume and spread across unrelated projects, time from issue to
+  PR, and prose that mirrors the repository's own agent instructions. It
+  frames the feedback, never judges the PR: for an AI-built one, each
+  counterexample carries the exact command that reproduces it, written for
+  an agent to act on, and the feedback asks the author to confirm the fix
+  against those commands rather than restating the reasoning;
 - an approve or request-changes verdict, with findings as counterexamples,
   `file:line — input or state → wrong result with the PR applied`, most
   severe first, and no fixes: proposing one is the maintainer's call to ask
@@ -393,6 +403,7 @@ maintainer decides whether to approve or merge.
 
 **Assessment**: <one or two lines: what it changes and whether that is the mechanism>
 **Gaps**: <missing test / changelog / docs, CI not run, collision with [#PPP](…) — or "none">
+**AI-built**: <likely / possible / unlikely — the evidence in one line>
 **Verdict**: <looks complete — review in <session link> / needs <what> / blocked on <design question>>
 ```
 
