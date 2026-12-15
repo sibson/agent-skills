@@ -82,8 +82,20 @@ Sort the open issues into three sets:
   in its "The overdue report" section). Not ranked; issue-triage owns them.
 - **Kept**: every other open issue.
 
-Every non-draft PR that closes no kept issue is an item of its own. The
-ranked items are the kept issues plus those PRs. `--open-prs` lists those
+Before ranking, ask of each non-draft PR whose move it is:
+
+- **Approve CI.** A run awaiting approval (`gh run list --status
+  action_required`) on its head branch. The maintainer approves it; nobody
+  reviews a PR whose CI has not run.
+- **Waiting on the author.** The newest comment or review is the
+  maintainer's (Claude Code comments post as the maintainer) and the author
+  has not pushed since, or its required checks fail.
+- **Ready to merge.** The maintainer's own PR, green and mergeable.
+
+A PR in any of these, and every issue it closes, is not ranked: it goes in
+the report's status lines. Every remaining non-draft PR that closes no kept
+issue is an item of its own. The ranked items are the kept issues plus
+those PRs. `--open-prs` lists those
 PRs and every kept issue a non-draft open PR closes. Blockers are the ranked
 items that match the release definition.
 
@@ -116,9 +128,13 @@ rank.py --repo OWNER/NAME --updated updated.json --last-release YYYY-MM-DD \
 `--dry-run` prints the report without logging it; use it when the user is
 only looking, not choosing.
 
-Show its output as it is: the phase line, the weights, and the table with
-each weight's term, so a wrong weight is visible. Add each row's title and,
-for the first three, one line on the first step a session would take.
+Keep its order, but not its table: scores, weights and terms mean nothing
+to the reader. For each row give the number, title, why it matters in a
+phrase, and the next action. Before writing a row, search past session
+transcripts for its number (`#N`) and link any session that discussed it,
+saying what it decided, so the user is not offered work they already did.
+If a weight looks wrong, say so in one line; show the weights only on
+`calibrate` or when asked.
 
 **5. Point at quiet issues.** Do not recommend closes for the quiet set;
 end with one line: `N issues have gone quiet: run /issue-triage for close
@@ -148,12 +164,16 @@ actually picked. Weights are the user's taste, shared across repos, in
 ## Report
 
 ```
-phase: due (default weights)        ← or the overdue / no-tag line above it
-weights: U=1.5 I=1 C=1 B=5 P=2
+Release: <phase in words, e.g. "due: v2.0.0 was 4 months ago">, <blockers left>
 
-| # | item | score | U | I | C | B | P | reason |
-...
+Your move:
+- approve CI on #N, #N
+- merge #N (green, yours)
+Waiting on authors: #N (<what was asked>), #N (CI failing)
 
-<first steps for rows 1-3>
+Next:
+1. #N <title>: <why>. Next: <first step>. <prior session link, if any>
+2. ...
+
 <quiet-issues line>
 ```
