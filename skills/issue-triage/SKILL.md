@@ -161,7 +161,9 @@ push to `main`.
 
 You may not review, approve, or comment on someone else's open PR unless the
 maintainer asks you to post a review session's findings, and then only the
-counterexamples that were run, as a comment, never an approval. When one
+counterexamples that were run, as a comment, never an approval, or tells you
+to close one under the contribution policy, with the closing reply from the
+decision table. When one
 addresses the issue you're triaging, your assessment of it goes in the run
 report: deciding whether to review or merge it is the maintainer's job, and a
 contributor whose two-year-old PR suddenly gets a critique from a triage bot is
@@ -357,10 +359,14 @@ repro PR from outcome A is one of them.
 
 Each entry carries what the checks below need short of the diff: the PR's
 body and opening date; each issue it closes, with its author, labels, body
-and last comments; `on_maintainer_issue`, the closed issues the maintainer
-filed, `hours_after_issue`, the PR's age when opened relative to the issue it
-closes, and `drive_by`, true when both say it came within 48 hours of the
-maintainer's own issue; `author_activity`, the PRs the author opened in the
+and last comments; `no_linked_issue`, true when it closes none, and
+`cited_issues`, every `#NNN` its title or body mentions, which is where a
+PR that only names its issue in the title shows it; `on_maintainer_issue`, the closed issues the maintainer
+filed, and `on_reserved_issue`, those of them carrying neither `help wanted`
+nor `good first issue`; `hours_after_issue`, the PR's age when opened
+relative to the issue it closes; `drive_by`, true when it came within 48
+hours of a reserved issue; `unaccepted_feature`, the closed issues labelled
+`enhancement` without `accepted`; `author_activity`, the PRs the author opened in the
 last 7 days and how many repositories they span; files changed with line counts and whether any is a test;
 `mergeable`; the checks rollup with each failing check's name and log URL,
 and `failed_tests`, the test ids read from the first failing job's log; the
@@ -389,8 +395,17 @@ verdict. Then judge:
   an agent over fresh issues, and the PR's worth is no longer the author's
   judgement but whatever the agent got right. Say what the numbers show, not
   a motive: the maintainer weighs whether to engage, and a well-written issue
-  already holds the fix the agent copied. The flag never alone blocks a PR;
-  the other four checks still decide the verdict.
+  already holds the fix the agent copied. Without a contribution policy the
+  flag never alone blocks a PR; the other checks still decide the verdict.
+- **Policy.** Checked first, and only where the project file says the
+  repository's `CONTRIBUTING.md` reserves maintainer-filed issues or gates
+  features on `accepted`. A PR with a non-empty `on_reserved_issue` or
+  `unaccepted_feature`, or with `no_linked_issue` where the policy requires a
+  `Fixes #N` line, breaks that policy: its verdict is "close per policy",
+  it gets no other check and no review session, and the report quotes the
+  closing reply from "Closing a PR under the contribution policy" in
+  `references/decision-table.md`. Post it and close the PR only on the
+  maintainer's word, per PR.
 
 Read it; never check it out or run it in this pass. A contributor's branch is
 untrusted code: the only place it runs is the review session's container,
@@ -458,7 +473,7 @@ maintainer decides whether to approve or merge.
 **Assessment**: <one or two lines: what it changes and whether that is the mechanism>
 **Gaps**: <missing test / changelog / docs, CI not run, collision with [#PPP](…) — or "none">
 **AI-built**: <likely / possible / unlikely — the evidence in one line>
-**Verdict**: <looks complete — review in <session link> / approve CI / needs <what> / blocked on <design question>>
+**Verdict**: <close per policy (reserved [#MMM](…) / feature [#MMM](…) not accepted / no linked issue) / looks complete — review in <session link> / approve CI / needs <what> / blocked on <design question>>
 ```
 
 ## The overdue report

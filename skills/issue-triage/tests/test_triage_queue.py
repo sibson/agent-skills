@@ -8,9 +8,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import triage_queue  # noqa: E402
 
 
-def issue(number, author="sibson", opened="2026-12-01T00:00:00Z"):
+def issue(number, author="sibson", opened="2026-12-01T00:00:00Z", labels=()):
     return {"number": number, "title": f"issue {number}", "body": "", "createdAt": opened,
-            "author": {"login": author}, "labels": {"nodes": []}, "comments": {"nodes": []}}
+            "author": {"login": author}, "labels": {"nodes": [{"name": n} for n in labels]},
+            "comments": {"nodes": []}}
 
 
 def pr(number, author="contrib", kind="User", draft=False, pushed="2026-12-02T00:00:00Z", replies=(),
@@ -63,6 +64,26 @@ class WaitingPrsTest(unittest.TestCase):
         self.assertEqual({p["number"]: (p["on_maintainer_issue"], p["hours_after_issue"], p["drive_by"])
                           for p in got},
                          {1: ([10], 6.0, True), 2: ([11], 96.0, False), 3: ([], 6.0, False), 4: ([], None, False)})
+
+    def test_help_wanted_or_good_first_issue_opens_a_maintainer_issue(self):
+        got = waiting(pr(1, rollup=GREEN, opened="2026-12-01T06:00:00Z", closes=[issue(10, labels=["help wanted"])]),
+                      pr(2, rollup=GREEN, opened="2026-12-01T06:00:00Z", closes=[issue(11, labels=["good first issue"])]),
+                      pr(3, rollup=GREEN, opened="2026-12-05T00:00:00Z", closes=[issue(12, labels=["bug"])]))
+        self.assertEqual({p["number"]: (p["on_reserved_issue"], p["drive_by"]) for p in got},
+                         {1: ([], False), 2: ([], False), 3: ([12], False)})
+
+    def test_issue_named_only_in_the_title_is_cited_not_linked(self):
+        titled = pr(1, rollup=GREEN)
+        titled["title"] = "fix(cli): reject bad --warp (#641)"
+        got = waiting(titled, pr(2, rollup=GREEN, closes=[issue(10)]))
+        self.assertEqual({p["number"]: (p["no_linked_issue"], p["cited_issues"]) for p in got},
+                         {1: (True, [641]), 2: (False, [])})
+
+    def test_feature_without_accepted_is_named(self):
+        got = waiting(pr(1, rollup=GREEN, closes=[issue(10, author="reporter", labels=["enhancement"])]),
+                      pr(2, rollup=GREEN, closes=[issue(11, author="reporter", labels=["enhancement", "accepted"])]),
+                      pr(3, rollup=GREEN, closes=[issue(12, author="reporter", labels=["bug"])]))
+        self.assertEqual({p["number"]: p["unaccepted_feature"] for p in got}, {1: [10], 2: [], 3: []})
 
 
 class AuthorActivityTest(unittest.TestCase):

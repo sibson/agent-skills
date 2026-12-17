@@ -226,6 +226,33 @@ Where the evidence goes is a hard rule:
   maintainer wants the pictures, they can be handed over out-of-band or
   attached via the web UI.
 
+## Closing a PR under the contribution policy
+
+For a PR the open-PR report gave the verdict "close per policy", once the
+maintainer says to close it. One comment, then close; no review of the diff,
+since the reason is where the PR points, not what it contains. Name the
+rule it broke and what would make a PR welcome, so a human contributor knows
+the next step. A PR with no linked issue but a `#MMM` in `cited_issues` is
+judged by that issue too: name the reserved or unaccepted reason when one
+applies, since it is the one a resubmission would still hit.
+
+> Thanks for the pull request. Under
+> [CONTRIBUTING.md](<link to the repository's CONTRIBUTING.md>),
+> <one of:>
+> #MMM was filed by the maintainer and is already queued for a fix; pull
+> requests on it are closed unless it is labelled `help wanted` or
+> `good first issue`.
+> #MMM is a feature request, and feature pull requests are reviewed once its
+> design is agreed and the issue is labelled `accepted`. The issue is the
+> place to discuss it.
+> this pull request has no `Fixes #N` line, and every pull request starts
+> from an issue.
+>
+> If you hit this yourself, a comment on #MMM saying how is welcome.
+
+Say nothing about AI, the author's activity or the timing: the rule is what
+closes it, and the provenance numbers are for the maintainer's report.
+
 ## When a PR is already open
 
 Step 6 turned up an open PR against this issue. The classification doesn't
