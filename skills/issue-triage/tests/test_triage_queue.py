@@ -79,6 +79,11 @@ class WaitingPrsTest(unittest.TestCase):
         self.assertEqual({p["number"]: (p["no_linked_issue"], p["cited_issues"]) for p in got},
                          {1: (True, [641]), 2: (False, [])})
 
+    def test_a_huge_number_in_the_body_is_ignored_not_fatal(self):
+        long = pr(1, rollup=GREEN)
+        long["body"] = "#" + "9" * 5000 + " and #12"
+        self.assertEqual(waiting(long)[0]["cited_issues"], [12])
+
     def test_feature_without_accepted_is_named(self):
         got = waiting(pr(1, rollup=GREEN, closes=[issue(10, author="reporter", labels=["enhancement"])]),
                       pr(2, rollup=GREEN, closes=[issue(11, author="reporter", labels=["enhancement", "accepted"])]),

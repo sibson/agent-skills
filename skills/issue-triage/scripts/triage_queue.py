@@ -119,7 +119,7 @@ def follow_up(pr: dict, maintainer: str) -> dict:
              for i in issues if pr.get("createdAt")]
     soonest = round(min(hours), 1) if hours else None
     return {"no_linked_issue": not issues,
-            "cited_issues": sorted({int(n) for n in re.findall(r"#(\d+)", f"{pr['title']} {pr.get('body') or ''}")}),
+            "cited_issues": sorted({int(n) for n in re.findall(r"#(\d{1,9})\b",f"{pr['title']} {pr.get('body') or ''}")}),
             "on_maintainer_issue": [i["number"] for i in own],
             "on_reserved_issue": [i["number"] for i in reserved], "hours_after_issue": soonest,
             "drive_by": bool(reserved) and soonest is not None and soonest <= DRIVE_BY_HOURS,
