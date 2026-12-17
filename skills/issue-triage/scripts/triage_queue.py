@@ -205,6 +205,15 @@ def waiting_prs(data: dict, maintainer: str, repo: str, now: datetime | None = N
     return out
 
 
+def pr_limit(repo: str) -> dict:
+    try:
+        cap = json.loads(backlog.gh("api", f"repos/{repo}/interaction-limits/pulls/creation-cap") or "{}")
+    except subprocess.CalledProcessError:
+        return {"enabled": None}
+    return {"enabled": bool(cap.get("enabled")), "max_open_pull_requests": cap.get("max_open_pull_requests"),
+            "include_drafts": cap.get("include_drafts")}
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="triage_queue.py")
     p.add_argument("--project", type=Path, default=Path(".claude/issue-triage.md"))
@@ -229,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
         "prs_waiting": waiting_prs(data, maintainer, repo, now),
         "overdue": overdue(pages, maintainer, now, project.get("overdue_days", 90)),
         "missing_labels": [lbl for lbl in PROCESS_LABELS if lbl not in present],
+        "pr_limit": pr_limit(repo),
     }
     sys.stdout.write(json.dumps(summary, indent=1) + "\n")
     return 0

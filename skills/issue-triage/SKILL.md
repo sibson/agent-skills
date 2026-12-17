@@ -131,7 +131,7 @@ was mildly annoyed to get the notification. Earn it.
   It reads the slug and maintainer from the project file and prints JSON:
   `batch`, the least-recently-updated untriaged issues by the rule above;
   `prs_waiting`, the open-PR report's list with a digest of each; `overdue`,
-  the overdue report's list; and `missing_labels`. Those three sets come
+  the overdue report's list; `missing_labels`; and `pr_limit`. Those come
   from that one call, never from hand-written queries, and the batch is
   never read off the filesystem. The eval fixtures
   (the project file says where they live) are frozen copies used to grade this
@@ -187,6 +187,15 @@ skipped by the batch and never re-commented. If none fits, that is a finding to
 report, not a licence to invent one. A label in `triage_queue.py`'s
 `missing_labels` is a setup gap to report to the maintainer, not something
 to create or improvise around.
+
+`pr_limit` is the repository's cap on open pull requests from users without
+write access, the setting that holds an agent's batch of drive-by PRs to one.
+When `enabled` is false, the run report opens with a line saying so and
+giving the fix: `gh api -X PATCH repos/OWNER/NAME/interaction-limits/pulls/creation-cap
+-F enabled=true -F max_open_pull_requests=1 -F include_drafts=true`. It is a
+repository setting, so it is the maintainer's to apply, not the run's. When
+`enabled` is null the cap could not be read (the token lacks admin); say
+that instead of calling it off.
 
 Every comment ends with the attribution footer:
 

@@ -91,6 +91,19 @@ class WaitingPrsTest(unittest.TestCase):
         self.assertEqual({p["number"]: p["unaccepted_feature"] for p in got}, {1: [10], 2: [], 3: []})
 
 
+class PrLimitTest(unittest.TestCase):
+    def test_reads_the_creation_cap(self):
+        cap = '{"enabled":true,"max_open_pull_requests":1,"include_drafts":true}'
+        with mock.patch.object(triage_queue.backlog, "gh", return_value=cap):
+            self.assertEqual(triage_queue.pr_limit("a/b"),
+                             {"enabled": True, "max_open_pull_requests": 1, "include_drafts": True})
+
+    def test_unreadable_cap_is_unknown_not_off(self):
+        err = triage_queue.subprocess.CalledProcessError(1, "gh")
+        with mock.patch.object(triage_queue.backlog, "gh", side_effect=err):
+            self.assertEqual(triage_queue.pr_limit("a/b"), {"enabled": None})
+
+
 class AuthorActivityTest(unittest.TestCase):
     def test_counts_prs_and_distinct_repos(self):
         found = '[{"repository":{"nameWithOwner":"a/x"}},{"repository":{"nameWithOwner":"a/x"}},' \
