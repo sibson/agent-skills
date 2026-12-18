@@ -371,10 +371,10 @@ body and opening date; each issue it closes, with its author, labels, body
 and last comments; `no_linked_issue`, true when it closes none, and
 `cited_issues`, every `#NNN` its title or body mentions, which is where a
 PR that only names its issue in the title shows it; `on_maintainer_issue`, the closed issues the maintainer
-filed, and `on_reserved_issue`, those of them carrying neither `help wanted`
+filed, and `on_maintainer_only_issue`, those of them carrying neither `help wanted`
 nor `good first issue`; `hours_after_issue`, the PR's age when opened
 relative to the issue it closes; `drive_by`, true when it came within 48
-hours of a reserved issue; `unaccepted_feature`, the closed issues labelled
+hours of such an issue; `unaccepted_feature`, the closed issues labelled
 `enhancement` without `accepted`; `author_activity`, the PRs the author opened in the
 last 7 days and how many repositories they span; files changed with line counts and whether any is a test;
 `mergeable`; the checks rollup with each failing check's name and log URL,
@@ -406,9 +406,10 @@ verdict. Then judge:
   a motive: the maintainer weighs whether to engage, and a well-written issue
   already holds the fix the agent copied. Without a contribution policy the
   flag never alone blocks a PR; the other checks still decide the verdict.
-- **Policy.** Checked first, and only where the project file says the
-  repository's `CONTRIBUTING.md` reserves maintainer-filed issues or gates
-  features on `accepted`. A PR with a non-empty `on_reserved_issue` or
+- **Policy.** Checked first, and only where the repository's `CONTRIBUTING.md`
+  limits pull requests on maintainer-filed issues to labelled ones or gates
+  features on `accepted`; read it to know which rules apply. A PR with a
+  non-empty `on_maintainer_only_issue` or
   `unaccepted_feature`, or with `no_linked_issue` where the policy requires a
   `Fixes #N` line, breaks that policy: its verdict is "close per policy",
   it gets no other check and no review session, and the report quotes the
@@ -482,7 +483,7 @@ maintainer decides whether to approve or merge.
 **Assessment**: <one or two lines: what it changes and whether that is the mechanism>
 **Gaps**: <missing test / changelog / docs, CI not run, collision with [#PPP](…) — or "none">
 **AI-built**: <likely / possible / unlikely — the evidence in one line>
-**Verdict**: <close per policy (reserved [#MMM](…) / feature [#MMM](…) not accepted / no linked issue) / looks complete — review in <session link> / approve CI / needs <what> / blocked on <design question>>
+**Verdict**: <close per policy (maintainer-only [#MMM](…) / feature [#MMM](…) not accepted / no linked issue) / looks complete — review in <session link> / approve CI / needs <what> / blocked on <design question>>
 ```
 
 ## The overdue report

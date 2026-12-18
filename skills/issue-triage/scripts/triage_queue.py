@@ -114,15 +114,15 @@ def issue_labels(i: dict) -> set[str]:
 def follow_up(pr: dict, maintainer: str) -> dict:
     issues = pr["closingIssuesReferences"]["nodes"]
     own = [i for i in issues if (i.get("author") or {}).get("login") == maintainer]
-    reserved = [i for i in own if not issue_labels(i) & OPEN_TO_OUTSIDERS]
+    maintainer_only = [i for i in own if not issue_labels(i) & OPEN_TO_OUTSIDERS]
     hours = [(when(pr["createdAt"]) - when(i["createdAt"])).total_seconds() / 3600
              for i in issues if pr.get("createdAt")]
     soonest = round(min(hours), 1) if hours else None
     return {"no_linked_issue": not issues,
             "cited_issues": sorted({int(n) for n in re.findall(r"#(\d{1,9})\b",f"{pr['title']} {pr.get('body') or ''}")}),
             "on_maintainer_issue": [i["number"] for i in own],
-            "on_reserved_issue": [i["number"] for i in reserved], "hours_after_issue": soonest,
-            "drive_by": bool(reserved) and soonest is not None and soonest <= DRIVE_BY_HOURS,
+            "on_maintainer_only_issue": [i["number"] for i in maintainer_only], "hours_after_issue": soonest,
+            "drive_by": bool(maintainer_only) and soonest is not None and soonest <= DRIVE_BY_HOURS,
             "unaccepted_feature": [i["number"] for i in issues
                                    if "enhancement" in issue_labels(i) and "accepted" not in issue_labels(i)]}
 

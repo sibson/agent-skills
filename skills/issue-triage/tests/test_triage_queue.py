@@ -69,7 +69,7 @@ class WaitingPrsTest(unittest.TestCase):
         got = waiting(pr(1, rollup=GREEN, opened="2026-12-01T06:00:00Z", closes=[issue(10, labels=["help wanted"])]),
                       pr(2, rollup=GREEN, opened="2026-12-01T06:00:00Z", closes=[issue(11, labels=["good first issue"])]),
                       pr(3, rollup=GREEN, opened="2026-12-05T00:00:00Z", closes=[issue(12, labels=["bug"])]))
-        self.assertEqual({p["number"]: (p["on_reserved_issue"], p["drive_by"]) for p in got},
+        self.assertEqual({p["number"]: (p["on_maintainer_only_issue"], p["drive_by"]) for p in got},
                          {1: ([], False), 2: ([], False), 3: ([12], False)})
 
     def test_issue_named_only_in_the_title_is_cited_not_linked(self):

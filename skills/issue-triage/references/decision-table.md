@@ -233,7 +233,7 @@ maintainer says to close it. One comment, then close; no review of the diff,
 since the reason is where the PR points, not what it contains. Name the
 rule it broke and what would make a PR welcome, so a human contributor knows
 the next step. A PR with no linked issue but a `#MMM` in `cited_issues` is
-judged by that issue too: name the reserved or unaccepted reason when one
+judged by that issue too: name the maintainer-only or unaccepted reason when one
 applies, since it is the one a resubmission would still hit.
 
 > Thanks for the pull request. Under
